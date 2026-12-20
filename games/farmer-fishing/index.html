@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>农夫钓鱼 · 我的游戏乐园</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部状态栏 -->
+    <header id="hud">
+      <div class="hud-left">
+        <a class="icon-btn" href="../../index.html" title="返回游戏主页" aria-label="返回游戏主页">🏠</a>
+        <div class="pill title-pill" id="stageLabel">第 1 关 · 阳光小溪</div>
+        <div class="pill coin-pill">🪙 <span id="coinCount">0</span></div>
+        <div class="pill goal-pill" id="goalLabel">目标 0/40</div>
+        <div class="pill timer-pill" id="timerLabel">⏱ 60s</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="pill rod-pill" id="rodLabel">🎋 竹木鱼竿</div>
+        <button class="shop-open-btn" id="shopBtn" type="button">🏪 商店</button>
+        <button class="icon-btn" id="soundBtn" title="音效开关" aria-label="音效开关">🔊</button>
+      </div>
+    </header>
+
+    <!-- 主游戏画布 -->
+    <main id="stageWrap">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- 状态提示条（例如：咬钩啦！快按上钩！） -->
+      <div class="bite-banner hidden" id="biteBanner">✨ 咬钩啦！快按「上钩」键！</div>
+
+      <!-- 开始欢迎卡片 -->
+      <section class="overlay" id="startOverlay">
+        <div class="card start-card">
+          <div class="card-badge">🌾 农场河畔小游戏 🐟</div>
+          <h1>农夫钓鱼</h1>
+          <div class="intro-row">
+            <div class="intro-box">
+              <span class="intro-emoji">👨‍🌾</span>
+              <strong>农夫</strong>
+              <small>挥杆钓鱼 · 升级鱼竿</small>
+            </div>
+            <div class="intro-box">
+              <span class="intro-emoji">🐠</span>
+              <strong>小鱼群</strong>
+              <small>从右往左游 · 每条 +10 金币</small>
+            </div>
+          </div>
+          <ul class="rules-list">
+            <li>点 <strong>🎣 钓鱼</strong>（↓ / S）下钩或放深；点 <strong>⬆️ 提线</strong>（↑ / W）可以把鱼线<strong>往上拉</strong>再去钩上面的鱼！</li>
+            <li>12 种可爱鱼类从右往左游，咬钩时快点 <strong>🪝 上钩</strong>（空格 / 回车）！大鱼需要连点拔河！</li>
+            <li>小心躲开<strong>⚡ 放电水母</strong>和<strong>👢 破旧水靴</strong>，鱼钩放太久没钓到鱼会自动收回。</li>
+            <li>钓起小鱼赚金币，在 <strong>🏪 商店</strong> 买新鱼竿和解锁更多厉害的大鱼！</li>
+          </ul>
+          <button class="primary-btn" id="startBtn" type="button">开始挑战 ▶</button>
+        </div>
+      </section>
+
+      <!-- 过关 / 时间到结算弹窗 -->
+      <section class="overlay hidden" id="stageEndOverlay">
+        <div class="card end-card">
+          <div class="end-emoji" id="stageEndEmoji">🎉</div>
+          <h2 id="stageEndTitle">过关啦！</h2>
+          <p id="stageEndDesc">本关目标达成！</p>
+          <div class="end-actions">
+            <button class="primary-btn" id="nextStageBtn" type="button">下一水域 ▶</button>
+            <button class="secondary-btn" id="retryStageBtn" type="button">再挑战一次</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 商店弹窗 -->
+      <section class="overlay hidden" id="shopOverlay">
+        <div class="card shop-card">
+          <div class="shop-header">
+            <div>
+              <h2>🏪 农夫渔具商店</h2>
+              <p class="shop-sub">当前拥有 <strong>🪙 <span id="shopCoins">0</span> 金币</strong></p>
+            </div>
+            <button class="close-btn" id="closeShopBtn" type="button" aria-label="关闭商店">✕</button>
+          </div>
+
+          <div class="shop-section">
+            <h3>🎣 购买新的钓鱼竿</h3>
+            <div class="shop-grid" id="rodShopGrid"></div>
+          </div>
+
+          <div class="shop-section">
+            <h3>🐟 解锁更厉害的鱼（解锁后会在河里出现！）</h3>
+            <div class="shop-grid" id="fishShopGrid"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部核心按键：钓鱼（下沉） + 提线（上移） + 上钩 -->
+    <footer id="controls">
+      <div class="controls-left">
+        <button class="ctrl-btn cast-btn" id="btnCast" type="button">
+          <span class="ctrl-icon">🎣</span>
+          <span class="ctrl-text" id="castText">钓鱼</span>
+          <kbd>↓ / S</kbd>
+        </button>
+        <button class="ctrl-btn raise-btn" id="btnRaise" type="button">
+          <span class="ctrl-icon">⬆️</span>
+          <span class="ctrl-text">提线</span>
+          <kbd>↑ / W</kbd>
+        </button>
+      </div>
+
+      <div class="tip-pill" id="statusTip">点击「钓鱼」下钩，「提线」可往上移再去钩上面的鱼！</div>
+
+      <button class="ctrl-btn hook-btn" id="btnHook" type="button">
+        <span class="ctrl-icon">🪝</span>
+        <span class="ctrl-text">上钩</span>
+        <kbd>空格 / 回车</kbd>
+      </button>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>公主与小偷</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部状态与进度条 -->
+    <header id="hud">
+      <div class="hud-left">
+        <a class="icon-btn home-link" href="../../index.html" title="返回游戏主页" aria-label="返回游戏主页">🏠</a>
+        <div class="pill level-pill" id="levelLabel">第 1 关 · 花园小径</div>
+        <div class="pill gem-pill">💎 <span id="gemCount">0</span></div>
+      </div>
+
+      <div class="progress-wrap" aria-label="前往王宫进度">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+          <div class="marker thief-marker" id="thiefMarker" title="小偷">🦹</div>
+          <div class="marker princess-marker" id="princessMarker" title="公主">👸</div>
+          <div class="marker palace-marker" title="王宫">🏰</div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="pill thief-pill" id="thiefStatus">小偷等待 3s</div>
+        <button class="icon-btn" id="menuBtn" title="选择关卡" aria-label="选择关卡">☰</button>
+        <button class="icon-btn" id="soundBtn" title="音效开关" aria-label="音效开关">🔊</button>
+        <button class="icon-btn" id="restartBtn" title="重新开始" aria-label="重新开始">↻</button>
+      </div>
+    </header>
+
+    <!-- 游戏主画布 -->
+    <main id="stageWrap">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- 开始界面 -->
+      <section class="overlay" id="startOverlay">
+        <div class="card start-card">
+          <div class="card-badge">👑 童话闯关跑酷 🏰</div>
+          <h1>公主与小偷</h1>
+          <div class="char-preview">
+            <div class="preview-item">
+              <span class="preview-emoji">👸</span>
+              <strong>公主</strong>
+              <small>金发长直 · 粉裙高跟鞋 · 魔法棒退敌</small>
+            </div>
+            <div class="preview-vs">⚡ 先跑 3 秒 · 2倍速</div>
+            <div class="preview-item">
+              <span class="preview-emoji">🦹</span>
+              <strong>小偷</strong>
+              <small>一半速度 · 会传送追击</small>
+            </div>
+          </div>
+          <ul class="rules-list">
+            <li>按住 <strong>前进</strong> 跑向终点<strong>王宫</strong>，公主先出发，<strong>小偷等 3 秒</strong>再追！</li>
+            <li>遇到<strong>栏杆、高栏杆、水坑</strong>点 <strong>跳跃</strong>（↑ / 空格）；遇到<strong>树枝、横梁、小鸟</strong>按住 <strong>下蹲</strong>（↓）。</li>
+            <li>公主点 <strong>🪄 魔法</strong>（E）让<strong>小偷退两步</strong>；小心<strong>小偷会紫烟传送</strong>哦！</li>
+          </ul>
+          <div class="level-select" id="levelSelect" aria-label="选择关卡"></div>
+          <button class="primary-btn" id="startBtn">开始闯关 ▶</button>
+        </div>
+      </section>
+
+      <!-- 关卡胜利 / 全部通关 / 被追上界面 -->
+      <section class="overlay hidden" id="endOverlay">
+        <div class="card end-card">
+          <div class="end-emoji" id="endEmoji">🎉</div>
+          <h2 id="endTitle">到达王宫啦！</h2>
+          <p id="endDesc">公主安全回到了王宫！</p>
+          <div class="end-stats">
+            <div class="stat-box"><span>收集宝石</span><strong id="endGems">0</strong></div>
+            <div class="stat-box"><span>用时</span><strong id="endTime">0.0s</strong></div>
+            <div class="stat-box"><span>小偷距离</span><strong id="endDist">0m</strong></div>
+          </div>
+          <div class="end-actions">
+            <button class="primary-btn" id="nextBtn">下一关 ▶</button>
+            <button class="secondary-btn" id="retryBtn">再玩一次</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部三大操作按键（触屏/鼠标/键盘均支持） -->
+    <footer id="controls">
+      <div class="controls-left">
+        <button class="ctrl-btn duck-btn" id="btnDuck" data-action="duck">
+          <span class="ctrl-icon">⬇</span>
+          <span class="ctrl-text">下蹲</span>
+          <kbd>↓ / S</kbd>
+        </button>
+        <button class="ctrl-btn jump-btn" id="btnJump" data-action="jump">
+          <span class="ctrl-icon">⬆</span>
+          <span class="ctrl-text">跳跃</span>
+          <kbd>↑ / 空格</kbd>
+        </button>
+      </div>
+      <div class="controls-center">
+        <label class="auto-run-toggle" title="开启后公主会自动往前跑，只需控制跳跃和下蹲">
+          <input type="checkbox" id="autoRunCheck" />
+          <span>自动奔跑</span>
+        </label>
+      </div>
+      <div class="controls-right">
+        <button class="ctrl-btn magic-btn ready" id="btnMagic" data-action="magic">
+          <span class="ctrl-icon">🪄</span>
+          <span class="ctrl-text" id="magicText">魔法</span>
+          <kbd id="magicSub">E / 退两步</kbd>
+        </button>
+        <button class="ctrl-btn forward-btn" id="btnForward" data-action="forward">
+          <span class="ctrl-icon">➡</span>
+          <span class="ctrl-text">前进</span>
+          <kbd>→ / D</kbd>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
