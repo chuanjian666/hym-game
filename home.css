@@ -107,6 +107,14 @@ a.game-card:hover {
   color: #0369a1;
 }
 
+.cover-icecream {
+  background: linear-gradient(135deg, #ffd1e8 0%, #fff0b8 55%, #d8f3ff 100%);
+}
+
+.icecream-tag {
+  color: #b82167;
+}
+
 .cover-soon {
   background: linear-gradient(135deg, #ede9fe 0%, #e0f2fe 100%);
 }

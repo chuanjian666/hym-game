@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>制作冰淇淋 · 我的游戏乐园</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部栏 -->
+    <header id="hud">
+      <div class="hud-left">
+        <a class="icon-btn" href="../../index.html" title="返回游戏主页" aria-label="返回游戏主页">🏠</a>
+        <div class="pill title-pill">🍦 制作冰淇淋</div>
+        <div class="mode-switch" role="tablist" aria-label="游玩模式">
+          <button class="mode-btn active" id="modeFreeBtn" type="button">🎨 自由创作</button>
+          <button class="mode-btn" id="modeOrderBtn" type="button">🛎️ 小顾客点单</button>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="pill star-pill" id="starPill">⭐ <span id="starCount">0</span></div>
+        <button class="icon-btn" id="soundBtn" title="音效开关" aria-label="音效开关">🔊</button>
+        <button class="icon-btn" id="clearBtn" title="重新做" aria-label="重新做">↻</button>
+      </div>
+    </header>
+
+    <!-- 主内容区：左侧展示画布 + 右侧原料工作台 -->
+    <main id="workspace">
+      <section id="stageArea">
+        <!-- 订单模式下显示小顾客需求卡 -->
+        <div class="order-bar hidden" id="orderBar">
+          <div class="customer-avatar" id="customerAvatar">👸</div>
+          <div class="order-info">
+            <div class="order-title" id="orderTitle">金发公主来点冰淇淋啦！</div>
+            <div class="order-tags" id="orderTags"></div>
+          </div>
+          <button class="serve-btn" id="serveBtn" type="button">端给顾客 ✨</button>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 底部快捷互动条 -->
+        <div class="stage-actions">
+          <button class="action-btn undo-btn" id="undoBtn" type="button">↩ 撤回一步</button>
+          <button class="action-btn eat-btn" id="eatBtn" type="button">😋 咬一口</button>
+          <button class="action-btn photo-btn" id="photoBtn" type="button">📸 拍美照</button>
+          <button class="action-btn reset-btn" id="resetBtn" type="button">🧁 做新的</button>
+        </div>
+
+        <!-- 订单成功/鼓励弹窗 -->
+        <div class="toast hidden" id="toast"></div>
+      </section>
+
+      <!-- 右侧原料工作台 -->
+      <aside id="panel">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="scoop" type="button">🍨 冰淇淋球</button>
+          <button class="tab-btn" data-tab="sauce" type="button">🍫 淋酱</button>
+          <button class="tab-btn" data-tab="topping" type="button">⭐ 彩星珍珠</button>
+          <button class="tab-btn" data-tab="cone" type="button">🧇 甜筒</button>
+        </div>
+
+        <div class="panel-hint" id="panelHint">点击口味就能挖一球叠在香脆甜筒上（最多 5 球）！</div>
+
+        <div class="items-grid" id="itemsGrid"></div>
+
+        <div class="panel-tip-box">
+          <strong>小秘诀：</strong>选好<strong>⭐ 彩星星</strong>或<strong>🧋 珍珠</strong>后，点按钮会自动撒上去，也可以直接<strong>点冰淇淋画面</strong>想放哪就放哪！
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
