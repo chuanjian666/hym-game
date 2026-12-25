@@ -88,6 +88,79 @@ body {
   border-color: #bceaff;
 }
 
+.hp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-color: #fecdd3;
+  background: #fff5f7;
+  color: #be123c;
+}
+
+.hp-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.hp-track {
+  width: 66px;
+  height: 10px;
+  border-radius: 999px;
+  background: #ffe4e6;
+  border: 1.5px solid #fda4af;
+  overflow: hidden;
+}
+
+.hp-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff5c8a, #f43f5e);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.hp-fill.mid {
+  background: linear-gradient(90deg, #facc15, #f97316);
+}
+
+.hp-fill.low {
+  background: linear-gradient(90deg, #ef4444, #b91c1c);
+}
+
+.hp-text {
+  font-size: 12px;
+  font-weight: 800;
+  min-width: 24px;
+  text-align: right;
+}
+
+.hp-pill.low {
+  border-color: #ef4444;
+  background: #fef2f2;
+  animation: hpLowPulse 0.55s ease-in-out infinite alternate;
+}
+
+.hp-pill.hurt {
+  animation: hpShake 0.32s ease;
+}
+
+@keyframes hpLowPulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes hpShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-3px); }
+}
+
 .thief-pill {
   color: #5b326c;
   border-color: #e2d1f7;
@@ -659,6 +732,21 @@ body {
   .pill {
     font-size: 11px;
     padding: 4px 8px;
+  }
+
+  .hp-pill {
+    gap: 4px;
+    padding: 3px 7px;
+  }
+
+  .hp-track {
+    width: 44px;
+    height: 8px;
+  }
+
+  .hp-text {
+    font-size: 11px;
+    min-width: 20px;
   }
 
   .thief-pill {

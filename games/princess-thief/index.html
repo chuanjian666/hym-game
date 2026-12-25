@@ -13,6 +13,13 @@
       <div class="hud-left">
         <a class="icon-btn home-link" href="../../index.html" title="返回游戏主页" aria-label="返回游戏主页">🏠</a>
         <div class="pill level-pill" id="levelLabel">第 1 关 · 花园小径</div>
+        <div class="pill hp-pill" id="hpPill" aria-label="公主血量">
+          <span class="hp-icon">❤️</span>
+          <div class="hp-track">
+            <div class="hp-fill" id="hpFill"></div>
+          </div>
+          <span class="hp-text" id="hpText">100</span>
+        </div>
         <div class="pill gem-pill">💎 <span id="gemCount">0</span></div>
       </div>
 
@@ -57,7 +64,7 @@
           </div>
           <ul class="rules-list">
             <li>按住 <strong>前进</strong> 跑向终点<strong>王宫</strong>，公主先出发，<strong>小偷等 3 秒</strong>再追！</li>
-            <li>遇到<strong>栏杆、高栏杆、水坑</strong>点 <strong>跳跃</strong>（↑ / 空格）；遇到<strong>树枝、横梁、小鸟</strong>按住 <strong>下蹲</strong>（↓）。</li>
+            <li>遇到<strong>栏杆、高栏杆、水坑</strong>点 <strong>跳跃</strong>；遇到<strong>树枝、横梁、小鸟</strong>按住 <strong>下蹲</strong>，<strong>碰到障碍物会掉血</strong>（吃 💖 爱心可回血）！</li>
             <li>公主点 <strong>🪄 魔法</strong>（E）让<strong>小偷退两步</strong>；小心<strong>小偷会紫烟传送</strong>哦！</li>
           </ul>
           <div class="level-select" id="levelSelect" aria-label="选择关卡"></div>
@@ -74,7 +81,7 @@
           <div class="end-stats">
             <div class="stat-box"><span>收集宝石</span><strong id="endGems">0</strong></div>
             <div class="stat-box"><span>用时</span><strong id="endTime">0.0s</strong></div>
-            <div class="stat-box"><span>小偷距离</span><strong id="endDist">0m</strong></div>
+            <div class="stat-box"><span>剩余血量</span><strong id="endDist">❤️ 100</strong></div>
           </div>
           <div class="end-actions">
             <button class="primary-btn" id="nextBtn">下一关 ▶</button>

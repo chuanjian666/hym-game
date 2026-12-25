@@ -5,6 +5,9 @@
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
   const levelLabel = document.getElementById('levelLabel');
+  const hpPill = document.getElementById('hpPill');
+  const hpFill = document.getElementById('hpFill');
+  const hpText = document.getElementById('hpText');
   const gemCountEl = document.getElementById('gemCount');
   const progressFill = document.getElementById('progressFill');
   const thiefMarker = document.getElementById('thiefMarker');
@@ -40,6 +43,7 @@
   const WAND_COOLDOWN = 5.5; // 魔法棒冷却时间 (s)
   const WAND_KNOCKBACK = 260; // 击中小偷后退两步的距离 (px)
   const THIEF_TELEPORT_CHARGE = 1.1; // 小偷传送前摇提示 (s)
+  const MAX_HP = 100; // 公主最大血量
   const GRAVITY = 2100;
   const JUMP_VELOCITY = -790;
   const COYOTE_TIME = 0.12;
@@ -416,6 +420,7 @@
   let thief = null;
   let obstacles = [];
   let gems = [];
+  let hearts = [];
   let particles = [];
   let floatingTexts = [];
   let magicBeams = [];
@@ -494,6 +499,19 @@
     return list;
   }
 
+  function buildHearts(lvl) {
+    const list = [];
+    const count = lvl.length >= 7500 ? 2 : 1;
+    for (let i = 1; i <= count; i++) {
+      const targetX = Math.round((lvl.length * i) / (count + 1));
+      // 避开障碍物上方重叠
+      const nearObs = lvl.obstacles.find((o) => Math.abs(o.x - targetX) < 120);
+      const x = nearObs ? nearObs.x - 135 : targetX;
+      list.push({ x: Math.max(850, x), y: 82, collected: false });
+    }
+    return list;
+  }
+
   function loadLevel(idx, keepModePlaying = true) {
     currentLevelIdx = idx;
     level = LEVELS[idx];
@@ -516,6 +534,8 @@
       runPhase: 0,
       stunTimer: 0,
       invulnTimer: 0,
+      hp: MAX_HP,
+      hpBarTimer: 0,
       wandCooldown: 0,
       wandSwing: 0,
       gems: 0,
@@ -542,10 +562,12 @@
 
     obstacles = level.obstacles.map((o) => ({ ...o, hit: false }));
     gems = buildGems(level);
+    hearts = buildHearts(level);
 
     cameraX = Math.max(0, princess.x - width * 0.32);
     levelLabel.textContent = level.name;
     gemCountEl.textContent = '0';
+    updateHpUI(false);
     updateThiefPill();
     updateMagicButton();
     updateProgress();
@@ -691,6 +713,9 @@
     }
     if (princess.invulnTimer > 0) {
       princess.invulnTimer = Math.max(0, princess.invulnTimer - dt);
+    }
+    if (princess.hpBarTimer > 0) {
+      princess.hpBarTimer = Math.max(0, princess.hpBarTimer - dt);
     }
 
     const wasDucking = princess.ducking;
@@ -920,27 +945,40 @@
       if (rectsOverlap(pBox, oBox)) {
         if (princess.invulnTimer <= 0) {
           obs.hit = true;
+          const damage = obs.type === 'tallFence' || (obs.type === 'bird' && obs.speedX) ? 25 : 20;
+          princess.hp = Math.max(0, princess.hp - damage);
+          princess.hpBarTimer = 2.4;
           princess.stunTimer = level.stunDuration || 0.56;
           princess.invulnTimer = 1.05;
           screenShake = 10;
           sfx.hit();
-          spawnBurst(pBox.x + pBox.w / 2, pBox.y + pBox.h / 2, '#ffd147', 12, 190, 'star');
+          updateHpUI(true);
+          spawnBurst(pBox.x + pBox.w / 2, pBox.y + pBox.h / 2, '#f43f5e', 12, 190, 'star');
           const msg =
             obs.type === 'puddle'
-              ? '哎呀，踩到水坑啦！'
+              ? `踩到水坑！-${damage} ❤️`
               : obs.type === 'tallFence'
-              ? '哎呀，高栏杆要早点跳！'
+              ? `撞到高栏杆！-${damage} ❤️`
               : obs.type === 'fence'
-              ? '哎呀，被栏杆绊到啦！'
+              ? `被栏杆绊倒！-${damage} ❤️`
               : obs.type === 'bird'
-              ? '哎呀，快蹲下躲小鸟！'
-              : '哎呀，要蹲下哦！';
-          addFloatingText(princess.x, groundY + princess.y - 118, msg, '#d92d20');
+              ? `被小鸟撞到！-${damage} ❤️`
+              : `撞到障碍！-${damage} ❤️`;
+          addFloatingText(princess.x, groundY + princess.y - 122, msg, '#e11d48');
+
+          if (princess.hp <= 0) {
+            mode = 'lost';
+            princess.expression = 'ouch';
+            princess.running = false;
+            sfx.lose();
+            showEndScreen(false, 'hp');
+            return;
+          }
         }
       }
     }
 
-    // 4. 收集宝石
+    // 4. 收集宝石 & 回血爱心
     for (const gem of gems) {
       if (gem.collected) continue;
       const gx = gem.x;
@@ -959,6 +997,29 @@
       }
     }
 
+    for (const h of hearts) {
+      if (h.collected) continue;
+      const hx = h.x;
+      const hy = groundY - h.y;
+      const dx = pBox.x + pBox.w / 2 - hx;
+      const dy = pBox.y + pBox.h / 2 - hy;
+      if (dx * dx + dy * dy < 40 * 40) {
+        h.collected = true;
+        sfx.gem();
+        spawnBurst(hx, hy, '#ff5c8a', 10, 140, 'star');
+        if (princess.hp < MAX_HP) {
+          princess.hp = Math.min(MAX_HP, princess.hp + 20);
+          princess.hpBarTimer = 2.0;
+          updateHpUI(false);
+          addFloatingText(hx, hy - 18, '回血 +20 💖', '#e11d48');
+        } else {
+          princess.gems += 2;
+          gemCountEl.textContent = String(princess.gems);
+          addFloatingText(hx, hy - 18, '满血奖励 💎+2', '#0284c7');
+        }
+      }
+    }
+
     // 5. 胜负判定
     if (princess.x >= level.length) {
       mode = 'won';
@@ -966,12 +1027,12 @@
       princess.running = false;
       sfx.win();
       spawnConfetti();
-      showEndScreen(true);
+      showEndScreen(true, 'win');
     } else if (thief.active && thief.x + 22 >= princess.x - 18) {
       mode = 'lost';
       princess.expression = 'ouch';
       sfx.lose();
-      showEndScreen(false);
+      showEndScreen(false, 'caught');
     }
 
     // 6. 摄像机平滑跟随
@@ -984,6 +1045,21 @@
 
   function rectsOverlap(a, b) {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function updateHpUI(shake = false) {
+    if (!hpFill || !hpText || !hpPill || !princess) return;
+    const pct = Math.max(0, Math.min(100, (princess.hp / MAX_HP) * 100));
+    hpFill.style.width = `${pct}%`;
+    hpText.textContent = String(princess.hp);
+    hpFill.classList.toggle('mid', pct <= 50 && pct > 25);
+    hpFill.classList.toggle('low', pct <= 25);
+    hpPill.classList.toggle('low', pct <= 25);
+    if (shake) {
+      hpPill.classList.remove('hurt');
+      void hpPill.offsetWidth;
+      hpPill.classList.add('hurt');
+    }
   }
 
   function updateThiefPill() {
@@ -1008,11 +1084,11 @@
     thiefMarker.style.left = `${tPct}%`;
   }
 
-  function showEndScreen(won) {
+  function showEndScreen(won, reason = 'win') {
     const distMeters = Math.max(0, Math.round((princess.x - thief.x) / PX_PER_METER));
     endGems.textContent = `💎 ${princess.gems}`;
     endTime.textContent = `${elapsed.toFixed(1)}s`;
-    endDist.textContent = won ? `${distMeters}m` : '被追上';
+    endDist.textContent = won ? `❤️ ${princess.hp}` : reason === 'hp' ? '❤️ 0' : '被追上';
 
     if (won) {
       const isLast = currentLevelIdx === LEVELS.length - 1;
@@ -1020,10 +1096,16 @@
       endTitle.textContent = isLast ? '全部通关！公主回到皇家大王宫啦！' : '太棒啦，到达王宫啦！';
       endDesc.textContent = isLast
         ? '金发公主跑赢了小偷，戴上闪亮王冠回到王宫！'
-        : '公主跑得真快！准备好挑战下一关了吗？';
+        : `公主跑得真快，甩开小偷 ${distMeters}m！准备好挑战下一关了吗？`;
       nextBtn.style.display = isLast ? 'none' : 'inline-block';
       nextBtn.textContent = '下一关 ▶';
       retryBtn.textContent = isLast ? '从第 1 关再玩' : '重玩本关';
+    } else if (reason === 'hp') {
+      endEmoji.textContent = '💔👸';
+      endTitle.textContent = '哎呀，公主的血量用光啦！';
+      endDesc.textContent = '小心跳过栏杆和水坑、蹲下躲开树枝和小鸟，吃到 💖 爱心可以回血哦！';
+      nextBtn.style.display = 'none';
+      retryBtn.textContent = '再试一次 ▶';
     } else {
       endEmoji.textContent = '😅🦹';
       endTitle.textContent = '哎呀，被小偷追上啦！';
@@ -1925,6 +2007,58 @@
 
     ctx.restore();
     ctx.restore();
+
+    // 受伤后或低血量时在公主头顶同步显示迷你血条
+    if (mode === 'playing' && (princess.hpBarTimer > 0 || princess.hp <= 40)) {
+      const barW = 54;
+      const barH = 7;
+      const bx = sx - barW / 2;
+      const by = sy - (princess.ducking ? 88 : 138);
+      const pct = Math.max(0, Math.min(1, princess.hp / MAX_HP));
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.strokeStyle = '#fda4af';
+      ctx.lineWidth = 1.6;
+      roundRect(bx - 2, by - 2, barW + 4, barH + 4, 6, true, true);
+      ctx.fillStyle = '#ffe4e6';
+      roundRect(bx, by, barW, barH, 4, true, false);
+      ctx.fillStyle = pct <= 0.25 ? '#ef4444' : pct <= 0.5 ? '#f97316' : '#f43f5e';
+      if (pct > 0) roundRect(bx, by, Math.max(4, barW * pct), barH, 4, true, false);
+      ctx.restore();
+    }
+  }
+
+  // === 绘制回血小爱心 💖 ===
+  function drawHearts() {
+    for (const h of hearts) {
+      if (h.collected) continue;
+      const sx = h.x - cameraX;
+      if (sx < -40 || sx > width + 40) continue;
+      const sy = groundY - h.y + Math.sin(worldTime * 4.2 + h.x * 0.02) * 5;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      // 柔和粉红光晕
+      ctx.fillStyle = 'rgba(255, 92, 138, 0.26)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 爱心主体
+      ctx.fillStyle = '#f43f5e';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 9);
+      ctx.bezierCurveTo(-13, 0, -13, -11, -5.5, -11);
+      ctx.bezierCurveTo(-2, -11, 0, -7, 0, -5);
+      ctx.bezierCurveTo(0, -7, 2, -11, 5.5, -11);
+      ctx.bezierCurveTo(13, -11, 13, 0, 0, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function drawHighHeelLeg(hipX, hipY, angle, extraBend) {
@@ -2284,6 +2418,7 @@
     drawSkyAndScenery();
     drawPalace();
     drawGems();
+    drawHearts();
     drawObstacles();
     drawThief();
     drawPrincess();
