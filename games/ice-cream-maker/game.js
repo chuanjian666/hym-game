@@ -220,6 +220,7 @@
   }
 
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 
   function spawnSparkles(x, y, count = 14) {
     for (let i = 0; i < count; i++) {
@@ -240,14 +241,14 @@
     }
   }
 
-  // === 计算甜筒与每层冰淇淋球的位置（自动缩放防止过高超屏） ===
+  // === 计算甜筒与每层冰淇淋球的位置（自动避开订单栏，移动端高叠也不裁切） ===
   function getLayout() {
-    const topPad = mode === 'order' ? 92 : 34;
-    const availH = Math.max(200, height - topPad - 22);
-    const neededH = 175 + Math.max(1, scoops.length) * 62;
-    const scale = Math.min(1.12, Math.max(0.62, availH / neededH));
+    const orderH = mode === 'order' && !orderBar.classList.contains('hidden') ? (orderBar.offsetHeight || 74) + 18 : 20;
+    const availH = Math.max(150, height - orderH - 18);
+    const neededH = 165 + Math.max(1, scoops.length) * 60;
+    const scale = Math.min(1.12, Math.max(0.46, availH / neededH));
     const cx = width * 0.5;
-    const coneBottomY = height - 24;
+    const coneBottomY = height - 18;
     const coneHeight = 148 * scale;
     const coneTopY = coneBottomY - coneHeight;
     const scoopR = 54 * scale;

@@ -557,19 +557,23 @@
     }
   }
 
-  // === 画布自适应 ===
+  // === 画布自适应（移动端智能缩视野，保证前方障碍看清！） ===
   function resize() {
     const rect = canvas.parentElement.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = Math.max(320, rect.width);
-    height = Math.max(260, rect.height);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cssW = Math.max(300, rect.width);
+    const cssH = Math.max(220, rect.height);
+    const viewScale = cssW < 640 ? Math.max(0.66, cssW / 640) : 1;
+    width = Math.round(cssW / viewScale);
+    height = Math.round(cssH / viewScale);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    ctx.setTransform(dpr * viewScale, 0, 0, dpr * viewScale, 0, 0);
     groundY = Math.round(height * 0.78);
   }
 
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 
   // === 粒子与飘字 ===
   function spawnBurst(x, y, color, count = 10, speed = 170, shape = 'circle') {
@@ -2306,11 +2310,18 @@
     requestAnimationFrame(frame);
   }
 
-  // === 键盘与触控按钮绑定 ===
+  // === 键盘与多点触控按钮绑定（支持边按住前进边跳跃/下蹲/魔法） ===
   function bindHoldButton(btn, keyName) {
+    const heldPointers = new Set();
     const press = (e) => {
       e.preventDefault();
       sfx.unlock();
+      if (btn.setPointerCapture) {
+        try {
+          btn.setPointerCapture(e.pointerId);
+        } catch {}
+      }
+      heldPointers.add(e.pointerId);
       if (keyName === 'jump') {
         triggerJump();
       } else {
@@ -2320,15 +2331,18 @@
     };
     const release = (e) => {
       e.preventDefault();
-      if (keyName !== 'jump') {
-        input[keyName] = false;
+      heldPointers.delete(e.pointerId);
+      if (heldPointers.size === 0) {
+        if (keyName !== 'jump') {
+          input[keyName] = false;
+        }
+        btn.classList.remove('active');
       }
-      btn.classList.remove('active');
     };
     btn.addEventListener('pointerdown', press);
     btn.addEventListener('pointerup', release);
     btn.addEventListener('pointercancel', release);
-    btn.addEventListener('pointerleave', release);
+    btn.addEventListener('lostpointercapture', release);
   }
 
   bindHoldButton(btnForward, 'forward');

@@ -481,13 +481,16 @@
   function resize() {
     const rect = canvas.parentElement.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = Math.max(320, rect.width);
-    height = Math.max(280, rect.height);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cssW = Math.max(300, rect.width);
+    const cssH = Math.max(240, rect.height);
+    const viewScale = cssW < 640 ? Math.max(0.64, cssW / 640) : 1;
+    width = Math.round(cssW / viewScale);
+    height = Math.round(cssH / viewScale);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    ctx.setTransform(dpr * viewScale, 0, 0, dpr * viewScale, 0, 0);
 
-    waterY = Math.round(height * 0.42);
+    waterY = Math.round(height * 0.4);
     rodTipX = Math.min(310, Math.round(width * 0.34));
     rodTipY = waterY - 82;
     hookX = Math.min(Math.round(width * 0.44), rodTipX + 86);
@@ -500,6 +503,7 @@
   }
 
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 
   function initAmbient() {
     clouds = [];

@@ -27,7 +27,7 @@ body {
 .hub-page {
   max-width: 1040px;
   margin: 0 auto;
-  padding: 36px 20px 56px;
+  padding: calc(32px + env(safe-area-inset-top)) 20px calc(52px + env(safe-area-inset-bottom));
 }
 
 .hub-header {
@@ -63,8 +63,8 @@ body {
 
 .games-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 22px;
 }
 
 .game-card {
@@ -222,4 +222,47 @@ a.game-card:hover {
   font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
+}
+
+a.game-card:active {
+  transform: scale(0.98);
+}
+
+@media (max-width: 600px) {
+  .hub-page {
+    padding: calc(20px + env(safe-area-inset-top)) 14px calc(36px + env(safe-area-inset-bottom));
+  }
+
+  .hub-header {
+    margin-bottom: 20px;
+  }
+
+  .hub-subtitle {
+    font-size: 14px;
+  }
+
+  .games-grid {
+    gap: 16px;
+  }
+
+  .card-cover {
+    height: 142px;
+  }
+
+  .cover-scene {
+    font-size: 38px;
+  }
+
+  .card-body {
+    padding: 14px 16px 16px;
+  }
+
+  .card-body h2 {
+    font-size: 20px;
+  }
+
+  .card-body p {
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
 }
