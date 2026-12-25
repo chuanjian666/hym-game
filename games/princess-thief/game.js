@@ -33,6 +33,7 @@
   const btnMagic = document.getElementById('btnMagic');
   const magicText = document.getElementById('magicText');
   const magicSub = document.getElementById('magicSub');
+  const btnBackward = document.getElementById('btnBackward');
   const btnForward = document.getElementById('btnForward');
   const autoRunCheck = document.getElementById('autoRunCheck');
 
@@ -395,6 +396,7 @@
   // === 输入状态 ===
   const input = {
     forward: false,
+    backward: false,
     duck: false,
     jumpHeld: false,
     jumpBuffer: 0,
@@ -705,8 +707,9 @@
   function updatePlaying(dt) {
     elapsed += dt;
 
-    // 1. 公主操作与移动
-    const wantsForward = input.forward || input.autoRun;
+    // 1. 公主操作与移动（支持前后移动，可往回走！）
+    const wantsBackward = input.backward;
+    const wantsForward = !wantsBackward && (input.forward || input.autoRun);
     const isStunned = princess.stunTimer > 0;
     if (isStunned) {
       princess.stunTimer = Math.max(0, princess.stunTimer - dt);
@@ -726,12 +729,18 @@
 
     let moveSpeed = 0;
     if (isStunned) {
-      moveSpeed = -55; // 被绊一下小退半步，趣味感强
+      moveSpeed = -55 * princess.facing; // 被绊一下小退半步，趣味感强
       princess.running = false;
       princess.expression = 'ouch';
+    } else if (wantsBackward) {
+      moveSpeed = -(princess.ducking ? PRINCESS_SPEED * 0.86 : PRINCESS_SPEED);
+      princess.facing = -1;
+      princess.running = true;
+      princess.expression = 'happy';
     } else if (wantsForward) {
       // 下蹲滑行稍慢一点点，但依旧可以前进躲过横梁
       moveSpeed = princess.ducking ? PRINCESS_SPEED * 0.86 : PRINCESS_SPEED;
+      princess.facing = 1;
       princess.running = true;
       princess.expression = 'happy';
     } else {
@@ -739,7 +748,7 @@
       princess.expression = 'happy';
     }
 
-    princess.x = Math.max(120, Math.min(level.length + 140, princess.x + moveSpeed * dt));
+    princess.x = Math.max(90, Math.min(level.length + 140, princess.x + moveSpeed * dt));
 
     // 高跟鞋哒哒节奏与跑步摆臂
     if (princess.running && princess.onGround) {
@@ -748,11 +757,11 @@
       if (sfx.stepTimer >= 0.24 && !princess.ducking) {
         sfx.stepTimer = 0;
         sfx.heelStep();
-        // 脚下小星尘
+        // 脚下小星尘（朝奔跑反方向飘散）
         particles.push({
-          x: princess.x - 10,
+          x: princess.x - 10 * princess.facing,
           y: groundY - 4,
-          vx: -40 - Math.random() * 40,
+          vx: (-40 - Math.random() * 40) * princess.facing,
           vy: -20 - Math.random() * 25,
           life: 0.28,
           maxLife: 0.28,
@@ -1671,6 +1680,7 @@
 
       ctx.save();
       ctx.translate(sx, sy);
+    ctx.scale(princess.facing, 1);
       // 柔和光晕
       ctx.fillStyle = 'rgba(96, 197, 255, 0.28)';
       ctx.beginPath();
@@ -1720,6 +1730,7 @@
     }
 
     ctx.translate(sx, sy);
+    ctx.scale(princess.facing, 1);
 
     const run = princess.running && princess.onGround;
     const swing = run ? Math.sin(princess.runPhase) : 0;
@@ -2038,6 +2049,7 @@
 
       ctx.save();
       ctx.translate(sx, sy);
+    ctx.scale(princess.facing, 1);
       // 柔和粉红光晕
       ctx.fillStyle = 'rgba(255, 92, 138, 0.26)';
       ctx.beginPath();
@@ -2480,6 +2492,7 @@
     btn.addEventListener('lostpointercapture', release);
   }
 
+  bindHoldButton(btnBackward, 'backward');
   bindHoldButton(btnForward, 'forward');
   bindHoldButton(btnDuck, 'duck');
   bindHoldButton(btnJump, 'jump');
@@ -2496,6 +2509,9 @@
     if (e.code === 'ArrowRight' || e.code === 'KeyD') {
       input.forward = true;
       btnForward.classList.add('active');
+    } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      input.backward = true;
+      btnBackward.classList.add('active');
     } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
       input.duck = true;
       btnDuck.classList.add('active');
@@ -2526,6 +2542,9 @@
     if (e.code === 'ArrowRight' || e.code === 'KeyD') {
       input.forward = false;
       btnForward.classList.remove('active');
+    } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      input.backward = false;
+      btnBackward.classList.remove('active');
     } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
       input.duck = false;
       btnDuck.classList.remove('active');

@@ -63,7 +63,7 @@
             </div>
           </div>
           <ul class="rules-list">
-            <li>按住 <strong>前进</strong> 跑向终点<strong>王宫</strong>，公主先出发，<strong>小偷等 3 秒</strong>再追！</li>
+            <li>按住 <strong>前进 / 后退</strong>（→ / ←）可前后灵活移动，公主先出发，<strong>小偷等 3 秒</strong>再追！</li>
             <li>遇到<strong>栏杆、高栏杆、水坑</strong>点 <strong>跳跃</strong>；遇到<strong>树枝、横梁、小鸟</strong>按住 <strong>下蹲</strong>，<strong>碰到障碍物会掉血</strong>（吃 💖 爱心可回血）！</li>
             <li>公主点 <strong>🪄 魔法</strong>（E）让<strong>小偷退两步</strong>；小心<strong>小偷会紫烟传送</strong>哦！</li>
           </ul>
@@ -91,9 +91,27 @@
       </section>
     </main>
 
-    <!-- 底部三大操作按键（触屏/鼠标/键盘均支持） -->
+    <!-- 底部操作按键（支持前后移动、下蹲、跳跃、魔法，触屏/鼠标/键盘均支持） -->
     <footer id="controls">
       <div class="controls-left">
+        <button class="ctrl-btn backward-btn" id="btnBackward" data-action="backward">
+          <span class="ctrl-icon">⬅</span>
+          <span class="ctrl-text">后退</span>
+          <kbd>← / A</kbd>
+        </button>
+        <button class="ctrl-btn forward-btn" id="btnForward" data-action="forward">
+          <span class="ctrl-icon">➡</span>
+          <span class="ctrl-text">前进</span>
+          <kbd>→ / D</kbd>
+        </button>
+      </div>
+      <div class="controls-center">
+        <label class="auto-run-toggle" title="开启后公主会自动往前跑，按住后退可随时往回走">
+          <input type="checkbox" id="autoRunCheck" />
+          <span>自动奔跑</span>
+        </label>
+      </div>
+      <div class="controls-right">
         <button class="ctrl-btn duck-btn" id="btnDuck" data-action="duck">
           <span class="ctrl-icon">⬇</span>
           <span class="ctrl-text">下蹲</span>
@@ -104,23 +122,10 @@
           <span class="ctrl-text">跳跃</span>
           <kbd>↑ / 空格</kbd>
         </button>
-      </div>
-      <div class="controls-center">
-        <label class="auto-run-toggle" title="开启后公主会自动往前跑，只需控制跳跃和下蹲">
-          <input type="checkbox" id="autoRunCheck" />
-          <span>自动奔跑</span>
-        </label>
-      </div>
-      <div class="controls-right">
         <button class="ctrl-btn magic-btn ready" id="btnMagic" data-action="magic">
           <span class="ctrl-icon">🪄</span>
           <span class="ctrl-text" id="magicText">魔法</span>
           <kbd id="magicSub">E / 退两步</kbd>
-        </button>
-        <button class="ctrl-btn forward-btn" id="btnForward" data-action="forward">
-          <span class="ctrl-icon">➡</span>
-          <span class="ctrl-text">前进</span>
-          <kbd>→ / D</kbd>
         </button>
       </div>
     </footer>
