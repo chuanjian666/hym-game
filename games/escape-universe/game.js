@@ -181,6 +181,64 @@
 
   const sfx = new SoundFX();
 
+  // === 6 种全新宇宙追击怪兽家族（外观与特技各不相同！） ===
+  const MONSTER_SPECIES = [
+    {
+      id: 'purple',
+      name: '三眼紫星怪',
+      emoji: '👾',
+      speedMult: 1.0,
+      trait: 'classic',
+      accent: '#e879f9',
+      desc: '经典三眼紫星怪',
+    },
+    {
+      id: 'lava',
+      name: '熔岩独眼龙',
+      emoji: '🔥',
+      speedMult: 1.02,
+      trait: 'dash',
+      accent: '#fb923c',
+      desc: '定期喷火加速冲刺',
+    },
+    {
+      id: 'octo',
+      name: '深空章鱼王',
+      emoji: '🐙',
+      speedMult: 1.01,
+      trait: 'float',
+      accent: '#22d3ee',
+      desc: '挥舞触手悬浮游动',
+    },
+    {
+      id: 'mecha',
+      name: '钢铁机甲怪',
+      emoji: '🤖',
+      speedMult: 1.03,
+      trait: 'dash',
+      accent: '#f43f5e',
+      desc: '喷气推进强力冲锋',
+    },
+    {
+      id: 'phantom',
+      name: '幽灵幻影怪',
+      emoji: '👻',
+      speedMult: 0.99,
+      trait: 'blink',
+      accent: '#34d399',
+      desc: '定期闪烁瞬移逼近',
+    },
+    {
+      id: 'dragon',
+      name: '暗黑星际巨龙',
+      emoji: '🐉',
+      speedMult: 1.05,
+      trait: 'fly',
+      accent: '#facc15',
+      desc: '振翅低飞高速追击',
+    },
+  ];
+
   // === 10 个难度递进的随机宇宙星域关卡 ===
   const PLANET_PALETTES = [
     { colorA: '#60a5fa', colorB: '#1d4ed8', ringColor: '#fde047', label: '蓝星安全区' },
@@ -435,7 +493,10 @@
   }
 
   function makeSingleObstacle(x, idx, level, forceCategory = null) {
-    const groundTypes = idx >= 2 ? ['meteor', 'laserLow', 'laserTall', 'blackhole', 'comet'] : ['meteor', 'laserLow', 'blackhole', 'comet'];
+    const groundTypes =
+      idx >= 2
+        ? ['meteor', 'laserLow', 'laserTall', 'blackhole', 'comet', 'slimeMob', 'orbMob']
+        : ['meteor', 'laserLow', 'blackhole', 'comet', 'slimeMob', 'orbMob'];
     const airTypes = ['ufo', 'beam'];
     let type;
     if (forceCategory === 'ground') {
@@ -443,8 +504,23 @@
     } else if (forceCategory === 'air') {
       type = pickRandom(airTypes);
     } else {
-      const pool = [...groundTypes, ...airTypes, ...(idx >= 4 ? ['comet', 'laserTall', 'ufo'] : [])];
+      const pool = [...groundTypes, ...airTypes, ...(idx >= 4 ? ['comet', 'laserTall', 'ufo', 'slimeMob', 'orbMob'] : [])];
       type = pickRandom(pool);
+    }
+
+    if (type === 'slimeMob' || type === 'orbMob') {
+      const patrolAmp = Math.round(randRange(42, 84));
+      const patrolSpd = randRange(2.4, 3.8);
+      return {
+        type,
+        x,
+        baseX: x,
+        w: 48,
+        h: type === 'slimeMob' ? 46 : 56,
+        patrolAmp,
+        patrolSpd,
+        patrolPhase: Math.random() * Math.PI * 2,
+      };
     }
 
     if (type === 'meteor') {
@@ -630,10 +706,14 @@
     x: -90,
     y: 0,
     vx: 0,
+    species: MONSTER_SPECIES[0],
     waitTimer: MONSTER_WAIT_TIME,
     blocksLeft: MONSTER_MAX_BLOCKS, // 每局仅限 2 次阻挡！
     frozenTimer: 0,
     blockAnimTimer: 0, // 举盾格挡动画与短暂硬直
+    abilityCd: 5.0,
+    abilityTimer: 0,
+    blinkCharge: 0,
     pacingDir: 1,
     pacingPhase: 0,
     runPhase: 0,
@@ -641,6 +721,13 @@
     blockedByPlanet: false,
     stepTimer: 0,
   };
+
+  function pickMonsterSpecies(levelIdx) {
+    // 每局随机挑一只怪兽！关卡越高越容易遇到稀有机甲、幻影、巨龙，也保留全随机惊喜
+    const maxPool = Math.min(MONSTER_SPECIES.length, 3 + Math.floor((levelIdx + 1) * 0.7));
+    const pool = MONSTER_SPECIES.slice(0, maxPool);
+    return pickRandom(pool);
+  }
 
   // === 关卡选择按钮渲染 ===
   function renderLevelButtons() {
@@ -758,6 +845,7 @@
     astro.freezesSucceeded = 0;
     astro.portalProgress = 0;
 
+    monster.species = pickMonsterSpecies(currentLevelIdx);
     monster.x = -80;
     monster.y = 0;
     monster.vx = 0;
@@ -765,11 +853,16 @@
     monster.blocksLeft = MONSTER_MAX_BLOCKS;
     monster.frozenTimer = 0;
     monster.blockAnimTimer = 0;
+    monster.abilityCd = randRange(4.2, 6.2);
+    monster.abilityTimer = 0;
+    monster.blinkCharge = 0;
     monster.pacingDir = 1;
     monster.pacingPhase = 0;
     monster.runPhase = 0;
     monster.confused = false;
     monster.blockedByPlanet = false;
+    monsterMarker.textContent = monster.species.emoji;
+    monsterMarker.title = monster.species.name;
 
     collectibles = buildCollectibles(level);
     cameraX = 0;
@@ -782,7 +875,13 @@
       state = 'playing';
       startOverlay.classList.add('hidden');
       endOverlay.classList.add('hidden');
-      addFloatingText(astro.x, -98, `🎲 第 ${currentLevelIdx + 1} 关随机星域已生成！`, '#67e8f9', 1.75);
+      addFloatingText(
+        astro.x,
+        -104,
+        `🎲 随机星域 · ${monster.species.emoji} ${monster.species.name}来袭！`,
+        monster.species.accent,
+        2.0
+      );
     } else {
       state = 'menu';
       startOverlay.classList.remove('hidden');
@@ -1052,8 +1151,9 @@
 
     // 怪兽状态标签
     monsterStatus.classList.remove('chasing', 'frozen', 'confused');
+    const sp = monster.species || MONSTER_SPECIES[0];
     if (monster.waitTimer > 0) {
-      monsterStatus.textContent = `怪兽苏醒 ${monster.waitTimer.toFixed(1)}s`;
+      monsterStatus.textContent = `${sp.emoji} ${sp.name} ${monster.waitTimer.toFixed(1)}s`;
     } else if (monster.frozenTimer > 0) {
       monsterStatus.textContent = `🧊 已冰冻 ${monster.frozenTimer.toFixed(1)}s`;
       monsterStatus.classList.add('frozen');
@@ -1065,7 +1165,7 @@
       monsterStatus.classList.add('confused');
     } else {
       const distMeters = Math.max(0, Math.round((astro.x - monster.x) / 42));
-      monsterStatus.textContent = `👾 追击中 · ${distMeters}m`;
+      monsterStatus.textContent = `${sp.emoji} ${sp.name} · ${distMeters}m`;
       monsterStatus.classList.add('chasing');
     }
   }
@@ -1320,14 +1420,52 @@
       monster.x = Math.max(-40, monster.x + monster.vx * dt);
       monster.runPhase += dt * 4.5;
     } else {
-      // 正常追击宇航员
+      // 正常追击宇航员 + 怪兽专属特技（火焰/机甲冲刺、幻影闪烁瞬移、章鱼/巨龙悬浮）
+      const sp = monster.species || MONSTER_SPECIES[0];
       const dx = astro.x - monster.x;
       const dir = dx >= 0 ? 1 : -1;
-      // 稍微保持刺激感，但始终比宇航员慢，确保公平好玩
-      const boost = Math.abs(dx) > 680 ? 1.18 : 1.0;
-      monster.vx = dir * level.monsterSpeed * boost;
+      let speedMult = sp.speedMult || 1.0;
+
+      if (monster.abilityTimer > 0) {
+        monster.abilityTimer = Math.max(0, monster.abilityTimer - dt);
+        if (sp.trait === 'dash') {
+          speedMult *= 1.24;
+          if (Math.random() < 0.55) {
+            spawnParticles(monster.x - dir * 24, monster.y - 36, 1, sp.accent, 90, 4.5, 0.35);
+          }
+        }
+      } else if (monster.blinkCharge > 0) {
+        monster.blinkCharge -= dt;
+        speedMult *= 0.45;
+        if (monster.blinkCharge <= 0) {
+          monster.blinkCharge = 0;
+          const jumpDist = Math.min(180, Math.max(0, Math.abs(dx) - 165));
+          if (jumpDist > 40) {
+            spawnParticles(monster.x, monster.y - 45, 16, '#34d399', 160, 4.5, 0.45);
+            monster.x += dir * jumpDist;
+            spawnParticles(monster.x, monster.y - 45, 16, '#a7f3d0', 160, 4.5, 0.45);
+            addFloatingText(monster.x, monster.y - 118, '👻 幻影瞬移！', '#34d399', 1.1);
+          }
+          monster.abilityCd = randRange(5.5, 7.8);
+        }
+      } else if (sp.trait === 'dash' || sp.trait === 'blink') {
+        monster.abilityCd -= dt;
+        if (monster.abilityCd <= 0 && Math.abs(dx) > 220) {
+          if (sp.trait === 'dash') {
+            monster.abilityTimer = 1.45;
+            monster.abilityCd = randRange(5.2, 7.6);
+            addFloatingText(monster.x, monster.y - 118, `${sp.emoji} 加速冲刺！`, sp.accent, 1.15);
+          } else if (sp.trait === 'blink') {
+            monster.blinkCharge = 0.85;
+            addFloatingText(monster.x, monster.y - 118, '👻 准备瞬移...', '#6ee7b7', 0.9);
+          }
+        }
+      }
+
+      const boost = Math.abs(dx) > 680 ? 1.16 : 1.0;
+      monster.vx = dir * level.monsterSpeed * speedMult * boost;
       monster.x += monster.vx * dt;
-      monster.runPhase += dt * 8.5;
+      monster.runPhase += dt * (monster.abilityTimer > 0 ? 12.5 : 8.5);
     }
 
     // === 碰撞检测：收集物 ===
@@ -1379,6 +1517,8 @@
         } else if (obs.patrolAmp) {
           obs.x = obs.baseX + Math.sin(worldTime * obs.patrolSpd + obs.patrolPhase) * obs.patrolAmp;
         }
+      } else if (obs.type === 'slimeMob' || obs.type === 'orbMob') {
+        obs.x = obs.baseX + Math.sin(worldTime * obs.patrolSpd + obs.patrolPhase) * obs.patrolAmp;
       }
 
       let oLeft = obs.x - obs.w * 0.42;
@@ -1386,7 +1526,14 @@
       let oTop = 0;
       let oBottom = 0;
 
-      if (obs.type === 'meteor' || obs.type === 'laserLow' || obs.type === 'laserTall' || obs.type === 'comet') {
+      if (
+        obs.type === 'meteor' ||
+        obs.type === 'laserLow' ||
+        obs.type === 'laserTall' ||
+        obs.type === 'comet' ||
+        obs.type === 'slimeMob' ||
+        obs.type === 'orbMob'
+      ) {
         oTop = -obs.h + 6;
         oBottom = 0;
       } else if (obs.type === 'blackhole') {
@@ -1403,6 +1550,10 @@
         if (obs.type === 'blackhole') {
           astro.slowTimer = 1.35;
           damageAstro(Math.max(14, dmg - 4), `🌀 踩到引力黑洞！减速 -${Math.max(14, dmg - 4)}`);
+        } else if (obs.type === 'slimeMob') {
+          damageAstro(dmg, `👽 被外星史莱姆撞到！-${dmg}`);
+        } else if (obs.type === 'orbMob') {
+          damageAstro(dmg, `👁️ 被电球小怪电到！-${dmg}`);
         } else if (obs.type === 'comet') {
           damageAstro(dmg + 5, `🔥 被火球流星撞到！-${dmg + 5}`);
         } else if (obs.type === 'laserTall') {
@@ -1752,6 +1903,64 @@
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fef08a';
         ctx.fillText('🔥 飞来火球', sx, cy - 28);
+      } else if (obs.type === 'slimeMob') {
+        // 巡逻外星绿史莱姆小怪 👽
+        const squish = Math.sin(worldTime * 8 + obs.patrolPhase) * 3;
+        const cy = groundY - 20;
+        ctx.fillStyle = '#22c55e';
+        ctx.strokeStyle = '#bbf7d0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(sx, cy + squish * 0.4, 24 - squish * 0.4, 21 + squish * 0.4, 0, Math.PI, 0);
+        ctx.lineTo(sx + 24 - squish * 0.4, groundY);
+        ctx.lineTo(sx - 24 + squish * 0.4, groundY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 两只可爱大眼
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(sx - 8, cy - 2, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx + 8, cy - 2, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(sx - 8, cy - 2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx + 8, cy - 2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (obs.type === 'orbMob') {
+        // 巡逻独眼电球小怪 👁️
+        const hover = Math.sin(worldTime * 7 + obs.patrolPhase) * 6;
+        const cy = groundY - 30 + hover;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sx, cy, 24, worldTime * 5, worldTime * 5 + Math.PI * 1.4);
+        ctx.stroke();
+        ctx.fillStyle = '#0284c7';
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sx, cy, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // 大独眼
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(sx, cy, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(sx - 1.5, cy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(sx - 2, cy, 2, 0, Math.PI * 2);
+        ctx.fill();
       } else if (obs.type === 'blackhole') {
         // 地面微型引力黑洞
         const cy = groundY - 6;
@@ -2141,11 +2350,12 @@
     }
   }
 
-  // === 绘制宇宙怪兽 👾（含 2 次护盾图标、冰冻大冰块、隐身问号、安全星球徘徊状态） ===
+  // === 绘制 6 种宇宙追击怪兽（三眼紫星怪 / 熔岩独眼龙 / 深空章鱼王 / 钢铁机甲怪 / 幽灵幻影怪 / 暗黑星际巨龙） ===
   function drawMonster() {
     const sx = monster.x - cameraX;
     if (sx < -160 || sx > stageW + 160) return;
     const sy = groundY + monster.y;
+    const sp = monster.species || MONSTER_SPECIES[0];
 
     ctx.save();
     ctx.translate(sx, sy);
@@ -2156,100 +2366,348 @@
     ctx.ellipse(0, 2, 34, 9, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const stomp = monster.frozenTimer > 0 ? 0 : Math.abs(Math.sin(monster.runPhase)) * 7;
+    const isFloat = sp.trait === 'float' || sp.trait === 'blink' || sp.trait === 'fly';
+    const stomp =
+      monster.frozenTimer > 0
+        ? 0
+        : isFloat
+        ? 14 + Math.sin(worldTime * 4.5) * 9
+        : Math.abs(Math.sin(monster.runPhase)) * 7;
     const facing = monster.vx < -5 ? -1 : 1;
 
     ctx.save();
+    if (sp.id === 'phantom' || monster.blinkCharge > 0) {
+      ctx.globalAlpha = monster.blinkCharge > 0 ? 0.55 + Math.sin(worldTime * 28) * 0.3 : 0.86;
+    }
     ctx.translate(0, -stomp);
     ctx.scale(facing, 1);
 
-    // 粗壮双脚
-    ctx.fillStyle = '#581c87';
-    ctx.beginPath();
-    ctx.roundRect(-24, -18, 16, 18, 6);
-    ctx.roundRect(8, -18, 16, 18, 6);
-    ctx.fill();
-
-    // 怪兽圆滚滚大身体
-    const bodyGrad = ctx.createRadialGradient(-10, -58, 8, 0, -48, 42);
-    bodyGrad.addColorStop(0, '#c084fc');
-    bodyGrad.addColorStop(0.55, '#7e22ce');
-    bodyGrad.addColorStop(1, '#3b0764');
-    ctx.fillStyle = bodyGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, -48, 36, 40, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#e879f9';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    // 肚皮亮绿斑纹
-    ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
-    ctx.beginPath();
-    ctx.ellipse(6, -38, 18, 20, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 两条发光触角
-    ctx.strokeStyle = '#a855f7';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(-12, -84);
-    ctx.quadraticCurveTo(-24, -104, -16, -110);
-    ctx.moveTo(12, -84);
-    ctx.quadraticCurveTo(24, -104, 18, -110);
-    ctx.stroke();
-    ctx.fillStyle = '#4ade80';
-    ctx.beginPath();
-    ctx.arc(-16, -110, 5, 0, Math.PI * 2);
-    ctx.arc(18, -110, 5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 小爪子
-    ctx.fillStyle = '#9333ea';
-    ctx.beginPath();
-    ctx.ellipse(30, -44, 12, 8, 0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.arc(38, -46, 3, 0, Math.PI * 2);
-    ctx.arc(39, -40, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 三只大眼睛
-    const eyePositions = [
-      { x: -6, y: -62, r: 7.5 },
-      { x: 10, y: -67, r: 9.5 },
-      { x: 24, y: -59, r: 6.5 },
-    ];
-    for (const ep of eyePositions) {
+    if (sp.id === 'lava') {
+      // 🔥 熔岩独眼龙
+      ctx.fillStyle = '#7c2d12';
+      ctx.beginPath();
+      ctx.roundRect(-24, -18, 16, 18, 6);
+      ctx.roundRect(8, -18, 16, 18, 6);
+      ctx.fill();
+      // 火焰头角
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(-18, -80);
+      ctx.lineTo(-28, -110);
+      ctx.lineTo(-6, -86);
+      ctx.moveTo(14, -82);
+      ctx.lineTo(28, -112);
+      ctx.lineTo(24, -76);
+      ctx.fill();
+      const grad = ctx.createRadialGradient(-8, -60, 8, 0, -48, 44);
+      grad.addColorStop(0, '#fde047');
+      grad.addColorStop(0.45, '#f97316');
+      grad.addColorStop(1, '#991b1b');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, -50, 38, 40, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      // 巨大金瞳独眼
       ctx.fillStyle = '#fefce8';
       ctx.beginPath();
-      ctx.arc(ep.x, ep.y, ep.r, 0, Math.PI * 2);
+      ctx.arc(10, -60, 15, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = monster.frozenTimer > 0 ? '#06b6d4' : '#ef4444';
+      ctx.fillStyle = monster.frozenTimer > 0 ? '#06b6d4' : '#dc2626';
       ctx.beginPath();
-      ctx.arc(ep.x + 2, ep.y, ep.r * 0.48, 0, Math.PI * 2);
+      ctx.arc(13, -60, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(15, -63, 3, 0, Math.PI * 2);
+      ctx.fill();
+      // 火焰獠牙嘴
+      ctx.fillStyle = '#450a0a';
+      ctx.beginPath();
+      ctx.roundRect(-4, -38, 28, 13, 6);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(0, -38);
+      ctx.lineTo(4, -30);
+      ctx.lineTo(8, -38);
+      ctx.moveTo(14, -38);
+      ctx.lineTo(18, -30);
+      ctx.lineTo(22, -38);
+      ctx.fill();
+    } else if (sp.id === 'octo') {
+      // 🐙 深空章鱼王
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      for (let t = -2; t <= 2; t++) {
+        const wave = Math.sin(worldTime * 7 + t * 1.1) * 8;
+        ctx.beginPath();
+        ctx.moveTo(t * 11, -34);
+        ctx.quadraticCurveTo(t * 14 + wave, -16, t * 12 - wave * 0.6, -2);
+        ctx.stroke();
+      }
+      const grad = ctx.createRadialGradient(-8, -70, 6, 0, -58, 42);
+      grad.addColorStop(0, '#67e8f9');
+      grad.addColorStop(0.6, '#0284c7');
+      grad.addColorStop(1, '#1e3a8a');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, -58, 35, 36, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#a5f3fc';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // 四只亮眼
+      for (const ep of [
+        { x: -4, y: -62, r: 7 },
+        { x: 12, y: -66, r: 8.5 },
+        { x: 24, y: -58, r: 6 },
+        { x: 8, y: -50, r: 5 },
+      ]) {
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(ep.x, ep.y, ep.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(ep.x + 2, ep.y, ep.r * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (sp.id === 'mecha') {
+      // 🤖 钢铁机甲怪
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(-24, -20, 17, 20, 4);
+      ctx.roundRect(7, -20, 17, 20, 4);
+      ctx.fill();
+      // 喷气背翼
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.moveTo(-30, -64);
+      ctx.lineTo(-48, -76);
+      ctx.lineTo(-34, -44);
+      ctx.closePath();
+      ctx.fill();
+      // 机甲机身
+      const grad = ctx.createLinearGradient(-32, -92, 32, -18);
+      grad.addColorStop(0, '#cbd5e1');
+      grad.addColorStop(0.5, '#64748b');
+      grad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(-34, -90, 68, 72, 14);
+      ctx.fill();
+      ctx.stroke();
+      // 霓虹红扫描眼罩
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(-10, -74, 38, 18, 8);
+      ctx.fill();
+      const scanX = 8 + Math.sin(worldTime * 8) * 10;
+      ctx.fillStyle = monster.frozenTimer > 0 ? '#38bdf8' : '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(scanX, -65, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      // 机械爪
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.roundRect(26, -50, 18, 12, 4);
+      ctx.fill();
+      // 能源核心
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(4, -38, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (sp.id === 'phantom') {
+      // 👻 幽灵幻影怪
+      const grad = ctx.createRadialGradient(-4, -66, 8, 0, -50, 48);
+      grad.addColorStop(0, '#a7f3d0');
+      grad.addColorStop(0.55, '#10b981');
+      grad.addColorStop(1, '#064e3b');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, -60, 34, Math.PI, 0);
+      ctx.lineTo(34, -18);
+      ctx.quadraticCurveTo(22, -4, 12, -20);
+      ctx.quadraticCurveTo(0, -4, -12, -20);
+      ctx.quadraticCurveTo(-24, -4, -34, -18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // 发光邪魅笑眼
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.ellipse(-4, -64, 6, 8, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(16, -64, 6, 8, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#022c22';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(6, -46, 12, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+    } else if (sp.id === 'dragon') {
+      // 🐉 暗黑星际巨龙
+      const flap = Math.sin(worldTime * 11) * 16;
+      // 龙翼
+      ctx.fillStyle = '#7e22ce';
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6, -60);
+      ctx.quadraticCurveTo(-36, -110 - flap, -54, -74 - flap * 0.5);
+      ctx.lineTo(-22, -44);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 龙尾
+      ctx.strokeStyle = '#581c87';
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-26, -34);
+      ctx.quadraticCurveTo(-52, -26 + flap * 0.3, -62, -44);
+      ctx.stroke();
+      // 龙身与龙头
+      const grad = ctx.createRadialGradient(-6, -60, 8, 0, -50, 44);
+      grad.addColorStop(0, '#a855f7');
+      grad.addColorStop(0.55, '#4c1d95');
+      grad.addColorStop(1, '#1e1b4b');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, -52, 36, 36, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      // 金色龙角
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(-10, -84);
+      ctx.lineTo(-22, -110);
+      ctx.lineTo(2, -88);
+      ctx.moveTo(8, -86);
+      ctx.lineTo(22, -112);
+      ctx.lineTo(22, -82);
+      ctx.fill();
+      // 锐利金眼
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(14, -62, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(16, -62, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      // 龙吻
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(0, -42, 32, 12, 5);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(ep.x + 3.5, ep.y - 2, ep.r * 0.18, 0, Math.PI * 2);
+      ctx.moveTo(6, -42);
+      ctx.lineTo(10, -34);
+      ctx.lineTo(14, -42);
+      ctx.moveTo(20, -42);
+      ctx.lineTo(24, -34);
+      ctx.lineTo(28, -42);
+      ctx.fill();
+    } else {
+      // 👾 经典三眼紫星怪
+      ctx.fillStyle = '#581c87';
+      ctx.beginPath();
+      ctx.roundRect(-24, -18, 16, 18, 6);
+      ctx.roundRect(8, -18, 16, 18, 6);
+      ctx.fill();
+
+      const bodyGrad = ctx.createRadialGradient(-10, -58, 8, 0, -48, 42);
+      bodyGrad.addColorStop(0, '#c084fc');
+      bodyGrad.addColorStop(0.55, '#7e22ce');
+      bodyGrad.addColorStop(1, '#3b0764');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, -48, 36, 40, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(6, -38, 18, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-12, -84);
+      ctx.quadraticCurveTo(-24, -104, -16, -110);
+      ctx.moveTo(12, -84);
+      ctx.quadraticCurveTo(24, -104, 18, -110);
+      ctx.stroke();
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(-16, -110, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(18, -110, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#9333ea';
+      ctx.beginPath();
+      ctx.ellipse(30, -44, 12, 8, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(38, -46, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(39, -40, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      const eyePositions = [
+        { x: -6, y: -62, r: 7.5 },
+        { x: 10, y: -67, r: 9.5 },
+        { x: 24, y: -59, r: 6.5 },
+      ];
+      for (const ep of eyePositions) {
+        ctx.fillStyle = '#fefce8';
+        ctx.beginPath();
+        ctx.arc(ep.x, ep.y, ep.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = monster.frozenTimer > 0 ? '#06b6d4' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(ep.x + 2, ep.y, ep.r * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ep.x + 3.5, ep.y - 2, ep.r * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = '#1e1b4b';
+      ctx.beginPath();
+      ctx.roundRect(-6, -42, 28, 12, 6);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(-2, -42);
+      ctx.lineTo(2, -35);
+      ctx.lineTo(6, -42);
+      ctx.moveTo(10, -42);
+      ctx.lineTo(14, -35);
+      ctx.lineTo(18, -42);
       ctx.fill();
     }
-
-    // 锯齿大嘴巴
-    ctx.fillStyle = '#1e1b4b';
-    ctx.beginPath();
-    ctx.roundRect(-6, -42, 28, 12, 6);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(-2, -42);
-    ctx.lineTo(2, -35);
-    ctx.lineTo(6, -42);
-    ctx.moveTo(10, -42);
-    ctx.lineTo(14, -35);
-    ctx.lineTo(18, -42);
-    ctx.fill();
 
     ctx.restore();
 
@@ -2267,7 +2725,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // 冰面高光斜线
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -2277,21 +2734,20 @@
       ctx.lineTo(34, -74);
       ctx.stroke();
 
-      // 冰冻剩余时间条
       ctx.font = 'bold 13px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#67e8f9';
       ctx.fillText(`🧊 冻住 ${monster.frozenTimer.toFixed(1)}s`, 0, -118);
     } else {
-      // 头顶显示怪兽剩余阻挡护盾（每局最多 2 次）
+      // 头顶显示怪兽名字 + 剩余阻挡护盾
       const shieldDisplay =
         monster.blocksLeft > 0
-          ? `🛡️×${monster.blocksLeft} 可阻挡`
-          : '护盾已破 · 可冰冻!';
+          ? `${sp.name} · 🛡️×${monster.blocksLeft}`
+          : `${sp.name} · 可冰冻!`;
       ctx.font = 'bold 12px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = monster.blocksLeft > 0 ? '#e9d5ff' : '#67e8f9';
-      ctx.fillText(shieldDisplay, 0, -118);
+      ctx.fillStyle = monster.blocksLeft > 0 ? sp.accent : '#67e8f9';
+      ctx.fillText(shieldDisplay, 0, -120);
 
       if (monster.confused) {
         ctx.font = 'bold 20px sans-serif';
