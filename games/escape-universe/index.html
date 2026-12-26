@@ -39,7 +39,7 @@
         </div>
         <div class="pill monster-pill" id="monsterStatus">怪兽苏醒 2.5s</div>
         <button class="icon-btn" id="menuBtn" title="选择关卡" aria-label="选择关卡">☰</button>
-        <button class="icon-btn" id="bgmBtn" title="背景音乐开关" aria-label="背景音乐开关">🎵</button>
+        <button class="pill bgm-pill" id="bgmBtn" title="点击切换 3 首节奏科幻背景音乐（快捷键 M）" aria-label="切换背景音乐">🎵 1·星际脉动</button>
         <button class="icon-btn" id="soundBtn" title="全部音效开关" aria-label="全部音效开关">🔊</button>
         <button class="icon-btn" id="restartBtn" title="重新开始" aria-label="重新开始">↻</button>
       </div>
@@ -58,6 +58,14 @@
             <button class="primary-btn start-primary-btn" id="startBtn">开启星际逃亡 ▶</button>
           </div>
           <div class="level-select" id="levelSelect" aria-label="选择星域关卡"></div>
+          <div class="bgm-picker" id="bgmPicker" aria-label="选择背景音乐">
+            <span class="bgm-picker-label">🎧 科幻配乐</span>
+            <div class="bgm-picker-btns">
+              <button type="button" class="bgm-choice selected" data-track="0">🎵 1·星际脉动</button>
+              <button type="button" class="bgm-choice" data-track="1">⚡ 2·赛博追击</button>
+              <button type="button" class="bgm-choice" data-track="2">🛸 3·星舰律动</button>
+            </div>
+          </div>
           <div class="char-preview">
             <div class="preview-item astro-card">
               <span class="preview-emoji">👩‍🚀</span>
@@ -72,9 +80,9 @@
             </div>
           </div>
           <ul class="rules-list">
-            <li>共 <strong>10 个随机宇宙星域</strong>，每局障碍、火球流星、巡逻飞碟与 <strong>🪐 安全星球</strong>都会<strong>全新随机生成</strong>，越往后越刺激！</li>
-            <li>跳到空中的 <strong>🪐 安全星球</strong>上站稳，怪兽就<strong>不会来抓你</strong>，可以安全喘口气等技能冷却！</li>
-            <li>点 <strong>❄️ 冰冻</strong>（E）冻住怪兽，但怪兽每局能 <strong>🛡️ 阻挡攻击 2 次</strong>；点 <strong>👻 隐身</strong>（F）让怪兽找不到你！</li>
+            <li>共 <strong>10 个加长随机星域</strong>，可踩着 <strong>✨ 天空浮台 &amp; 弹射跳台</strong>一路跳上高空云端，收集 <strong>🚀 加速推进器</strong>触发极速冲刺！</li>
+            <li>跳到 <strong>🪐 安全星球</strong>上站稳，怪兽就<strong>不会来抓你</strong>；3 首节奏科幻配乐会随<strong>跳跃与怪兽距离</strong>实时增强紧张感！</li>
+            <li>点 <strong>❄️ 冰冻</strong>（E）冻住怪兽（每局可 <strong>🛡️ 格挡 2 次</strong>）；点 <strong>👻 隐身</strong>（F）让怪兽丢失目标，右上角或按 <strong>M</strong> 随时换歌！</li>
           </ul>
         </div>
       </section>
