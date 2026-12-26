@@ -16,6 +16,7 @@
   const shieldIcons = document.getElementById('shieldIcons');
   const monsterStatus = document.getElementById('monsterStatus');
   const menuBtn = document.getElementById('menuBtn');
+  const bgmBtn = document.getElementById('bgmBtn');
   const soundBtn = document.getElementById('soundBtn');
   const restartBtn = document.getElementById('restartBtn');
   const startOverlay = document.getElementById('startOverlay');
@@ -58,11 +59,20 @@
   const COYOTE_TIME = 0.14;
   const JUMP_BUFFER_TIME = 0.15;
 
-  // === 音效合成 (Web Audio API) ===
+  // === 音效与科幻背景音乐合成器 (Web Audio API · 零外部依赖) ===
   class SoundFX {
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.bgmEnabled = true;
+      this.bgmBus = null;
+      this.bgmFilter = null;
+      this.noiseBuffer = null;
+      this.bgmTimer = null;
+      this.stepIdx = 0;
+      this.nextNoteTime = 0;
+      this.bgmMood = 'menu'; // 'menu' | 'chase' | 'safe'
+      this.bgmBpm = 114;
     }
 
     unlock() {
@@ -70,16 +80,240 @@
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) {
           this.ctx = new AudioCtx();
+          this.initBgmNodes();
         }
       }
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
+      if (this.ctx && !this.bgmTimer) {
+        this.startBgmLoop();
+      }
+    }
+
+    initBgmNodes() {
+      if (!this.ctx || this.bgmBus) return;
+      this.bgmFilter = this.ctx.createBiquadFilter();
+      this.bgmFilter.type = 'lowpass';
+      this.bgmFilter.frequency.setValueAtTime(2400, this.ctx.currentTime);
+      this.bgmFilter.Q.setValueAtTime(1.2, this.ctx.currentTime);
+
+      this.bgmBus = this.ctx.createGain();
+      this.bgmBus.gain.setValueAtTime(this.muted || !this.bgmEnabled ? 0.0001 : 0.34, this.ctx.currentTime);
+
+      this.bgmFilter.connect(this.bgmBus);
+      this.bgmBus.connect(this.ctx.destination);
+
+      // 短白噪缓冲用于轻盈电子军鼓/踩镲
+      const len = Math.floor(this.ctx.sampleRate * 0.08);
+      this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+      }
+    }
+
+    syncBgmGain() {
+      if (!this.ctx || !this.bgmBus) return;
+      const target = this.muted || !this.bgmEnabled ? 0.0001 : this.bgmMood === 'menu' ? 0.24 : 0.36;
+      this.bgmBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
+    }
+
+    setBgmMood(mood, bpm = 116) {
+      this.bgmMood = mood;
+      this.bgmBpm = bpm;
+      if (!this.ctx || !this.bgmFilter || !this.bgmBus) return;
+      const now = this.ctx.currentTime;
+      // 站上安全星球或隐身时柔和低通滤波，营造太空能量罩氛围！
+      const targetCutoff = mood === 'safe' ? 680 : mood === 'menu' ? 1450 : 3200;
+      this.bgmFilter.frequency.setTargetAtTime(targetCutoff, now, 0.18);
+      this.syncBgmGain();
     }
 
     toggleMute() {
       this.muted = !this.muted;
       soundBtn.textContent = this.muted ? '🔇' : '🔊';
+      soundBtn.classList.toggle('muted', this.muted);
+      this.syncBgmGain();
+    }
+
+    toggleBgm() {
+      this.bgmEnabled = !this.bgmEnabled;
+      if (bgmBtn) {
+        bgmBtn.textContent = this.bgmEnabled ? '🎵' : '🔕';
+        bgmBtn.classList.toggle('muted', !this.bgmEnabled);
+      }
+      this.syncBgmGain();
+    }
+
+    startBgmLoop() {
+      if (!this.ctx || this.bgmTimer) return;
+      this.nextNoteTime = this.ctx.currentTime + 0.08;
+      this.bgmTimer = window.setInterval(() => this.scheduleBgm(), 50);
+    }
+
+    scheduleBgm() {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const lookahead = 0.16;
+      while (this.nextNoteTime < this.ctx.currentTime + lookahead) {
+        if (!this.muted && this.bgmEnabled) {
+          this.playBgmStep(this.stepIdx, this.nextNoteTime);
+        }
+        const sixteenth = 60 / this.bgmBpm / 4;
+        this.nextNoteTime += sixteenth;
+        this.stepIdx = (this.stepIdx + 1) % 64;
+      }
+    }
+
+    playBgmStep(step, t) {
+      if (!this.bgmFilter) return;
+      const bar = Math.floor(step / 16); // 0..3
+      const beatStep = step % 16;
+      const isChase = this.bgmMood !== 'menu';
+
+      // 经典星际科幻和声进行：Am9 -> Fmaj7 -> Cmaj9 -> Em7
+      const bassRoots = [55.0, 43.65, 65.41, 49.0]; // A1, F1, C2, G1
+      const padChords = [
+        [220.0, 261.63, 329.63, 493.88], // Am9
+        [174.61, 220.0, 261.63, 329.63], // Fmaj7
+        [196.0, 261.63, 293.66, 329.63], // Cmaj9
+        [196.0, 246.94, 293.66, 392.0],  // G6 / Em7
+      ];
+      const arps = [
+        [440.0, 523.25, 659.25, 493.88, 659.25, 783.99, 659.25, 523.25],
+        [349.23, 440.0, 523.25, 659.25, 523.25, 440.0, 349.23, 523.25],
+        [392.0, 523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25],
+        [392.0, 493.88, 587.33, 659.25, 493.88, 392.0, 329.63, 493.88],
+      ];
+      const leadSeq = [
+        659.25, 0, 0, 587.33, 523.25, 0, 493.88, 0,
+        440.0, 0, 523.25, 0, 659.25, 0, 0, 0,
+      ];
+
+      // 1) 宇宙星云氛围长音 Pad（每小节开头轻柔铺底）
+      if (beatStep === 0) {
+        const chord = padChords[bar];
+        const padDur = (60 / this.bgmBpm) * 4.1;
+        chord.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          osc.detune.setValueAtTime(idx % 2 === 0 ? -5 : 5, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.042, t + 0.35);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + padDur);
+          osc.connect(g);
+          g.connect(this.bgmFilter);
+          osc.start(t);
+          osc.stop(t + padDur + 0.05);
+        });
+      }
+
+      // 2) Synthwave 科幻脉冲低音贝斯（追击中每 8 分音符律动）
+      if (isChase && beatStep % 2 === 0) {
+        const root = bassRoots[bar] * (beatStep % 4 === 2 ? 2 : 1);
+        const osc = this.ctx.createOscillator();
+        const flt = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(root, t);
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(760, t);
+        flt.frequency.exponentialRampToValueAtTime(170, t + 0.18);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.14, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.21);
+        osc.connect(flt);
+        flt.connect(g);
+        g.connect(this.bgmFilter);
+        osc.start(t);
+        osc.stop(t + 0.23);
+      }
+
+      // 3) 晶莹星际琶音 Arpeggio（自带轻柔太空回声）
+      if (beatStep % 2 === 0 || (isChase && beatStep % 4 === 3)) {
+        const arpList = arps[bar];
+        const freq = arpList[Math.floor(beatStep / 2) % arpList.length];
+        const dur = isChase ? 0.18 : 0.34;
+        const vol = isChase ? 0.068 : 0.052;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g);
+        g.connect(this.bgmFilter);
+        osc.start(t);
+        osc.stop(t + dur + 0.03);
+
+        // 太空延迟回声
+        const echoT = t + (60 / this.bgmBpm) * 0.375;
+        const eOsc = this.ctx.createOscillator();
+        const eG = this.ctx.createGain();
+        eOsc.type = 'sine';
+        eOsc.frequency.setValueAtTime(freq, echoT);
+        eG.gain.setValueAtTime(0.0001, echoT);
+        eG.gain.linearRampToValueAtTime(vol * 0.38, echoT + 0.012);
+        eG.gain.exponentialRampToValueAtTime(0.0001, echoT + dur * 0.9);
+        eOsc.connect(eG);
+        eG.connect(this.bgmFilter);
+        eOsc.start(echoT);
+        eOsc.stop(echoT + dur);
+      }
+
+      // 4) 太空合成器主旋律点缀（第 2、4 小节切入，灵动科幻！）
+      if (isChase && (bar === 1 || bar === 3)) {
+        const leadFreq = leadSeq[beatStep];
+        if (leadFreq) {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(leadFreq * (bar === 3 ? 1.122 : 1), t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.065, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+          osc.connect(g);
+          g.connect(this.bgmFilter);
+          osc.start(t);
+          osc.stop(t + 0.3);
+        }
+      }
+
+      // 5) 电子脉冲鼓点（追击时启动：低音底鼓 + 轻脆电子踩镲）
+      if (isChase) {
+        if (beatStep % 4 === 0) {
+          const kick = this.ctx.createOscillator();
+          const kg = this.ctx.createGain();
+          kick.type = 'sine';
+          kick.frequency.setValueAtTime(132, t);
+          kick.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+          kg.gain.setValueAtTime(0.0001, t);
+          kg.gain.linearRampToValueAtTime(0.18, t + 0.006);
+          kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+          kick.connect(kg);
+          kg.connect(this.bgmFilter);
+          kick.start(t);
+          kick.stop(t + 0.18);
+        }
+        if (beatStep % 4 === 2 && this.noiseBuffer) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const hp = this.ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(5200, t);
+          const hg = this.ctx.createGain();
+          hg.gain.setValueAtTime(0.045, t);
+          hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+          src.connect(hp);
+          hp.connect(hg);
+          hg.connect(this.bgmFilter);
+          src.start(t);
+          src.stop(t + 0.06);
+        }
+      }
     }
 
     tone(freq, endFreq, duration, type = 'sine', volume = 0.12, delay = 0) {
@@ -875,6 +1109,7 @@
       state = 'playing';
       startOverlay.classList.add('hidden');
       endOverlay.classList.add('hidden');
+      sfx.setBgmMood('chase', 114 + currentLevelIdx * 2);
       addFloatingText(
         astro.x,
         -104,
@@ -884,6 +1119,7 @@
       );
     } else {
       state = 'menu';
+      sfx.setBgmMood('menu', 106);
       startOverlay.classList.remove('hidden');
       endOverlay.classList.add('hidden');
     }
@@ -1023,6 +1259,10 @@
 
     updateHud();
     updateSkillButtons();
+    // 动态科幻配乐：站上安全星球或隐身时柔和能量罩滤波，追击时全功率电子律动！
+    const targetMood = astro.onPlanet || astro.stealthTimer > 0 ? 'safe' : 'chase';
+    const distBoost = Math.abs(astro.x - monster.x) < 260 ? 6 : 0;
+    sfx.setBgmMood(targetMood, 114 + currentLevelIdx * 2 + distBoost);
   }
 
   // === 技能 2：👻 隐身斗篷 ===
@@ -1097,6 +1337,7 @@
   // === 结束关卡 ===
   function finishGame(won, message) {
     state = won ? 'win' : 'lose';
+    sfx.setBgmMood('menu', 104);
     endOverlay.classList.remove('hidden');
 
     if (won) {
@@ -1603,6 +1844,10 @@
 
     updateHud();
     updateSkillButtons();
+    // 动态科幻配乐：站上安全星球或隐身时柔和能量罩滤波，追击时全功率电子律动！
+    const targetMood = astro.onPlanet || astro.stealthTimer > 0 ? 'safe' : 'chase';
+    const distBoost = Math.abs(astro.x - monster.x) < 260 ? 6 : 0;
+    sfx.setBgmMood(targetMood, 114 + currentLevelIdx * 2 + distBoost);
   }
 
   // === 绘制辅助 ===
@@ -3025,9 +3270,17 @@
     sfx.unlock();
     renderLevelButtons();
     state = 'menu';
+    sfx.setBgmMood('menu', 106);
     startOverlay.classList.remove('hidden');
     endOverlay.classList.add('hidden');
   });
+
+  if (bgmBtn) {
+    bgmBtn.addEventListener('click', () => {
+      sfx.unlock();
+      sfx.toggleBgm();
+    });
+  }
 
   soundBtn.addEventListener('click', () => {
     sfx.unlock();

@@ -233,6 +233,11 @@ body {
   transform: scale(0.93);
 }
 
+.icon-btn.muted {
+  opacity: 0.55;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
 /* 进度条 */
 .progress-wrap {
   flex: 1;
