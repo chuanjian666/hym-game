@@ -67,11 +67,13 @@
       this.bgmEnabled = true;
       this.bgmBus = null;
       this.bgmFilter = null;
+      this.bgmComp = null;
       this.noiseBuffer = null;
       this.bgmTimer = null;
       this.stepIdx = 0;
       this.nextNoteTime = 0;
       this.bgmMood = 'menu'; // 'menu' | 'chase' | 'safe'
+      this.appliedMood = null;
       this.bgmBpm = 114;
     }
 
@@ -83,11 +85,18 @@
           this.initBgmNodes();
         }
       }
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
-      if (this.ctx && !this.bgmTimer) {
-        this.startBgmLoop();
+      if (!this.ctx) return;
+      const startNow = () => {
+        if (!this.bgmTimer) {
+          this.startBgmLoop();
+        }
+        this.syncBgmGain();
+        this.scheduleBgm();
+      };
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().then(startNow).catch(() => {});
+      } else {
+        startNow();
       }
     }
 
@@ -95,16 +104,21 @@
       if (!this.ctx || this.bgmBus) return;
       this.bgmFilter = this.ctx.createBiquadFilter();
       this.bgmFilter.type = 'lowpass';
-      this.bgmFilter.frequency.setValueAtTime(2400, this.ctx.currentTime);
-      this.bgmFilter.Q.setValueAtTime(1.2, this.ctx.currentTime);
+      this.bgmFilter.frequency.setValueAtTime(3600, this.ctx.currentTime);
+      this.bgmFilter.Q.setValueAtTime(1.0, this.ctx.currentTime);
 
       this.bgmBus = this.ctx.createGain();
-      this.bgmBus.gain.setValueAtTime(this.muted || !this.bgmEnabled ? 0.0001 : 0.34, this.ctx.currentTime);
+      this.bgmBus.gain.setValueAtTime(this.muted || !this.bgmEnabled ? 0.0001 : 0.72, this.ctx.currentTime);
+
+      this.bgmComp = this.ctx.createDynamicsCompressor();
+      this.bgmComp.threshold.setValueAtTime(-14, this.ctx.currentTime);
+      this.bgmComp.ratio.setValueAtTime(4, this.ctx.currentTime);
 
       this.bgmFilter.connect(this.bgmBus);
-      this.bgmBus.connect(this.ctx.destination);
+      this.bgmBus.connect(this.bgmComp);
+      this.bgmComp.connect(this.ctx.destination);
 
-      // 短白噪缓冲用于轻盈电子军鼓/踩镲
+      // 短白噪缓冲用于轻盈电子踩镲
       const len = Math.floor(this.ctx.sampleRate * 0.08);
       this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const data = this.noiseBuffer.getChannelData(0);
@@ -115,18 +129,20 @@
 
     syncBgmGain() {
       if (!this.ctx || !this.bgmBus) return;
-      const target = this.muted || !this.bgmEnabled ? 0.0001 : this.bgmMood === 'menu' ? 0.24 : 0.36;
-      this.bgmBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
+      const target = this.muted || !this.bgmEnabled ? 0.0001 : this.bgmMood === 'menu' ? 0.56 : 0.78;
+      this.bgmBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.06);
     }
 
     setBgmMood(mood, bpm = 116) {
-      this.bgmMood = mood;
       this.bgmBpm = bpm;
+      if (this.bgmMood === mood && this.appliedMood === mood) return;
+      this.bgmMood = mood;
       if (!this.ctx || !this.bgmFilter || !this.bgmBus) return;
+      this.appliedMood = mood;
       const now = this.ctx.currentTime;
       // 站上安全星球或隐身时柔和低通滤波，营造太空能量罩氛围！
-      const targetCutoff = mood === 'safe' ? 680 : mood === 'menu' ? 1450 : 3200;
-      this.bgmFilter.frequency.setTargetAtTime(targetCutoff, now, 0.18);
+      const targetCutoff = mood === 'safe' ? 950 : mood === 'menu' ? 2200 : 4800;
+      this.bgmFilter.frequency.setTargetAtTime(targetCutoff, now, 0.16);
       this.syncBgmGain();
     }
 
@@ -148,13 +164,17 @@
 
     startBgmLoop() {
       if (!this.ctx || this.bgmTimer) return;
-      this.nextNoteTime = this.ctx.currentTime + 0.08;
-      this.bgmTimer = window.setInterval(() => this.scheduleBgm(), 50);
+      this.nextNoteTime = this.ctx.currentTime + 0.04;
+      this.bgmTimer = window.setInterval(() => this.scheduleBgm(), 45);
     }
 
     scheduleBgm() {
       if (!this.ctx || this.ctx.state !== 'running') return;
-      const lookahead = 0.16;
+      // 切回标签页或刚恢复时防止追赶积压导致卡顿
+      if (this.nextNoteTime < this.ctx.currentTime - 0.25) {
+        this.nextNoteTime = this.ctx.currentTime + 0.04;
+      }
+      const lookahead = 0.18;
       while (this.nextNoteTime < this.ctx.currentTime + lookahead) {
         if (!this.muted && this.bgmEnabled) {
           this.playBgmStep(this.stepIdx, this.nextNoteTime);
@@ -171,13 +191,13 @@
       const beatStep = step % 16;
       const isChase = this.bgmMood !== 'menu';
 
-      // 经典星际科幻和声进行：Am9 -> Fmaj7 -> Cmaj9 -> Em7
-      const bassRoots = [55.0, 43.65, 65.41, 49.0]; // A1, F1, C2, G1
+      // 经典星际科幻和声进行（适配手机与笔记本扬声器中低频清晰可听！）：Am9 -> Fmaj7 -> Cmaj9 -> G6
+      const bassRoots = [110.0, 87.31, 130.81, 98.0]; // A2, F2, C3, G2
       const padChords = [
         [220.0, 261.63, 329.63, 493.88], // Am9
         [174.61, 220.0, 261.63, 329.63], // Fmaj7
         [196.0, 261.63, 293.66, 329.63], // Cmaj9
-        [196.0, 246.94, 293.66, 392.0],  // G6 / Em7
+        [196.0, 246.94, 293.66, 392.0],  // G6
       ];
       const arps = [
         [440.0, 523.25, 659.25, 493.88, 659.25, 783.99, 659.25, 523.25],
@@ -186,11 +206,11 @@
         [392.0, 493.88, 587.33, 659.25, 493.88, 392.0, 329.63, 493.88],
       ];
       const leadSeq = [
-        659.25, 0, 0, 587.33, 523.25, 0, 493.88, 0,
-        440.0, 0, 523.25, 0, 659.25, 0, 0, 0,
+        659.25, 0, 587.33, 0, 523.25, 0, 493.88, 0,
+        440.0, 0, 523.25, 0, 659.25, 0, 783.99, 0,
       ];
 
-      // 1) 宇宙星云氛围长音 Pad（每小节开头轻柔铺底）
+      // 1) 宇宙星云氛围长音 Pad（每小节开头温暖铺底）
       if (beatStep === 0) {
         const chord = padChords[bar];
         const padDur = (60 / this.bgmBpm) * 4.1;
@@ -199,9 +219,9 @@
           const g = this.ctx.createGain();
           osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
           osc.frequency.setValueAtTime(freq, t);
-          osc.detune.setValueAtTime(idx % 2 === 0 ? -5 : 5, t);
+          osc.detune.setValueAtTime(idx % 2 === 0 ? -6 : 6, t);
           g.gain.setValueAtTime(0.0001, t);
-          g.gain.linearRampToValueAtTime(0.042, t + 0.35);
+          g.gain.linearRampToValueAtTime(0.085, t + 0.28);
           g.gain.exponentialRampToValueAtTime(0.0001, t + padDur);
           osc.connect(g);
           g.connect(this.bgmFilter);
@@ -210,19 +230,19 @@
         });
       }
 
-      // 2) Synthwave 科幻脉冲低音贝斯（追击中每 8 分音符律动）
+      // 2) Synthwave 科幻脉冲贝斯（追击中每 8 分音符律动，清晰带感！）
       if (isChase && beatStep % 2 === 0) {
-        const root = bassRoots[bar] * (beatStep % 4 === 2 ? 2 : 1);
+        const root = bassRoots[bar] * (beatStep % 4 === 2 ? 1.5 : 1);
         const osc = this.ctx.createOscillator();
         const flt = this.ctx.createBiquadFilter();
         const g = this.ctx.createGain();
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(root, t);
         flt.type = 'lowpass';
-        flt.frequency.setValueAtTime(760, t);
-        flt.frequency.exponentialRampToValueAtTime(170, t + 0.18);
+        flt.frequency.setValueAtTime(1280, t);
+        flt.frequency.exponentialRampToValueAtTime(340, t + 0.18);
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.14, t + 0.01);
+        g.gain.linearRampToValueAtTime(0.22, t + 0.01);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 0.21);
         osc.connect(flt);
         flt.connect(g);
@@ -235,8 +255,8 @@
       if (beatStep % 2 === 0 || (isChase && beatStep % 4 === 3)) {
         const arpList = arps[bar];
         const freq = arpList[Math.floor(beatStep / 2) % arpList.length];
-        const dur = isChase ? 0.18 : 0.34;
-        const vol = isChase ? 0.068 : 0.052;
+        const dur = isChase ? 0.19 : 0.34;
+        const vol = isChase ? 0.14 : 0.11;
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
         osc.type = 'triangle';
@@ -256,7 +276,7 @@
         eOsc.type = 'sine';
         eOsc.frequency.setValueAtTime(freq, echoT);
         eG.gain.setValueAtTime(0.0001, echoT);
-        eG.gain.linearRampToValueAtTime(vol * 0.38, echoT + 0.012);
+        eG.gain.linearRampToValueAtTime(vol * 0.42, echoT + 0.012);
         eG.gain.exponentialRampToValueAtTime(0.0001, echoT + dur * 0.9);
         eOsc.connect(eG);
         eG.connect(this.bgmFilter);
@@ -264,16 +284,16 @@
         eOsc.stop(echoT + dur);
       }
 
-      // 4) 太空合成器主旋律点缀（第 2、4 小节切入，灵动科幻！）
-      if (isChase && (bar === 1 || bar === 3)) {
+      // 4) 太空合成器主旋律（灵动科幻 Lead！）
+      if (isChase) {
         const leadFreq = leadSeq[beatStep];
         if (leadFreq) {
           const osc = this.ctx.createOscillator();
           const g = this.ctx.createGain();
-          osc.type = 'sine';
+          osc.type = 'triangle';
           osc.frequency.setValueAtTime(leadFreq * (bar === 3 ? 1.122 : 1), t);
           g.gain.setValueAtTime(0.0001, t);
-          g.gain.linearRampToValueAtTime(0.065, t + 0.02);
+          g.gain.linearRampToValueAtTime(0.15, t + 0.02);
           g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
           osc.connect(g);
           g.connect(this.bgmFilter);
@@ -282,16 +302,16 @@
         }
       }
 
-      // 5) 电子脉冲鼓点（追击时启动：低音底鼓 + 轻脆电子踩镲）
+      // 5) 电子脉冲鼓点（追击时启动：电子底鼓 + 轻脆电子踩镲）
       if (isChase) {
         if (beatStep % 4 === 0) {
           const kick = this.ctx.createOscillator();
           const kg = this.ctx.createGain();
           kick.type = 'sine';
-          kick.frequency.setValueAtTime(132, t);
-          kick.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+          kick.frequency.setValueAtTime(165, t);
+          kick.frequency.exponentialRampToValueAtTime(52, t + 0.12);
           kg.gain.setValueAtTime(0.0001, t);
-          kg.gain.linearRampToValueAtTime(0.18, t + 0.006);
+          kg.gain.linearRampToValueAtTime(0.28, t + 0.006);
           kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
           kick.connect(kg);
           kg.connect(this.bgmFilter);
@@ -303,9 +323,9 @@
           src.buffer = this.noiseBuffer;
           const hp = this.ctx.createBiquadFilter();
           hp.type = 'highpass';
-          hp.frequency.setValueAtTime(5200, t);
+          hp.frequency.setValueAtTime(4800, t);
           const hg = this.ctx.createGain();
-          hg.gain.setValueAtTime(0.045, t);
+          hg.gain.setValueAtTime(0.09, t);
           hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
           src.connect(hp);
           hp.connect(hg);
@@ -3303,6 +3323,13 @@
     render();
     requestAnimationFrame(loop);
   }
+
+  // 任意首次交互立即解锁浏览器音频策略并启动科幻配乐
+  const unlockAudioOnce = () => {
+    sfx.unlock();
+  };
+  window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+  window.addEventListener('touchstart', unlockAudioOnce, { passive: true });
 
   // 初始化
   resizeCanvas();
