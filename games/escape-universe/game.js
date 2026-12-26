@@ -577,6 +577,13 @@
       });
     }
 
+    chestOpen() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      notes.forEach((n, i) => {
+        this.tone(n, n * 1.04, 0.2, 'triangle', 0.12, i * 0.055);
+      });
+    }
+
     duck() {
       this.tone(280, 150, 0.09, 'sine', 0.08);
     }
@@ -646,6 +653,112 @@
   }
 
   const sfx = new SoundFX();
+
+  // === 6 套炫酷太空换装（触碰随机宝箱可换装！） ===
+  const ASTRO_OUTFITS = [
+    {
+      id: 'classic',
+      name: '经典星际白',
+      body: '#f8fafc',
+      stroke: '#94a3b8',
+      leg: '#e2e8f0',
+      boot: '#38bdf8',
+      helmet: '#ffffff',
+      helmetStroke: '#bae6fd',
+      visorA: '#0f172a',
+      visorB: '#38bdf8',
+      pack: '#cbd5e1',
+      packTrim: '#0284c7',
+      chest: '#0ea5e9',
+      accent: '#fde047',
+      accessory: 'antenna',
+    },
+    {
+      id: 'princess',
+      name: '粉晶公主装',
+      body: '#fbcfe8',
+      stroke: '#f472b6',
+      leg: '#f9a8d4',
+      boot: '#ec4899',
+      helmet: '#fdf2f8',
+      helmetStroke: '#f472b6',
+      visorA: '#500724',
+      visorB: '#f472b6',
+      pack: '#f9a8d4',
+      packTrim: '#db2777',
+      chest: '#ec4899',
+      accent: '#fde047',
+      accessory: 'crown',
+    },
+    {
+      id: 'golden',
+      name: '黄金战甲装',
+      body: '#fef08a',
+      stroke: '#d97706',
+      leg: '#facc15',
+      boot: '#ea580c',
+      helmet: '#fde047',
+      helmetStroke: '#f59e0b',
+      visorA: '#451a03',
+      visorB: '#fbbf24',
+      pack: '#f59e0b',
+      packTrim: '#dc2626',
+      chest: '#ef4444',
+      accent: '#ffffff',
+      accessory: 'cape',
+    },
+    {
+      id: 'cyber',
+      name: '赛博霓虹装',
+      body: '#1e1b4b',
+      stroke: '#22d3ee',
+      leg: '#312e81',
+      boot: '#22d3ee',
+      helmet: '#0f172a',
+      helmetStroke: '#22d3ee',
+      visorA: '#020617',
+      visorB: '#e879f9',
+      pack: '#4c1d95',
+      packTrim: '#22d3ee',
+      chest: '#06b6d4',
+      accent: '#e879f9',
+      accessory: 'catEars',
+    },
+    {
+      id: 'emerald',
+      name: '翡翠机甲装',
+      body: '#a7f3d0',
+      stroke: '#059669',
+      leg: '#6ee7b7',
+      boot: '#047857',
+      helmet: '#d1fae5',
+      helmetStroke: '#34d399',
+      visorA: '#022c22',
+      visorB: '#34d399',
+      pack: '#10b981',
+      packTrim: '#065f46',
+      chest: '#059669',
+      accent: '#fde047',
+      accessory: 'antenna',
+    },
+    {
+      id: 'rainbow',
+      name: '彩虹星云装',
+      body: 'rainbow',
+      stroke: '#a78bfa',
+      leg: '#c084fc',
+      boot: '#f472b6',
+      helmet: '#faf5ff',
+      helmetStroke: '#a78bfa',
+      visorA: '#1e1b4b',
+      visorB: '#38bdf8',
+      pack: '#f472b6',
+      packTrim: '#38bdf8',
+      chest: '#a855f7',
+      accent: '#fde047',
+      accessory: 'starHalo',
+    },
+  ];
 
   // === 6 种全新宇宙追击怪兽家族（外观与特技各不相同！） ===
   const MONSTER_SPECIES = [
@@ -1279,6 +1392,10 @@
     hurtInvuln: 0,
     slowTimer: 0,
     boostTimer: 0,
+    sizeMode: 'normal', // 'normal' | 'big' | 'mini'
+    sizeTimer: 0,
+    scale: 1,
+    outfitIdx: 0,
     freezeCd: 0,
     stealthCd: 0,
     stealthTimer: 0,
@@ -1295,6 +1412,9 @@
     x: -90,
     y: 0,
     vx: 0,
+    vy: 0,
+    onPlatform: null,
+    jumpCd: 0,
     species: MONSTER_SPECIES[0],
     waitTimer: MONSTER_WAIT_TIME,
     blocksLeft: MONSTER_MAX_BLOCKS, // 每局仅限 2 次阻挡！
@@ -1372,10 +1492,35 @@
       });
     });
 
-    // 在多层天空浮台上方生成丰厚星星链 + 🚀 加速推进器！
+    // 在多层天空浮台上方生成丰厚星星链 + 🚀 加速推进器 + 🎁 随机宝箱！
     (level.platforms || []).forEach((plat, idx) => {
       const topY = -(plat.yOffset + 34);
-      if (plat.tier >= 2 && (plat.tier >= 3 || idx % 3 === 1)) {
+      if (plat.kind === 'normal' && idx % 3 === 0) {
+        items.push({
+          type: 'chest',
+          x: plat.x,
+          y: -(plat.yOffset + 24),
+          r: 20,
+          collected: false,
+          phase: idx * 0.9,
+        });
+        items.push({
+          type: 'star',
+          x: plat.x - 42,
+          y: topY,
+          r: 13,
+          collected: false,
+          phase: idx * 0.5,
+        });
+        items.push({
+          type: 'star',
+          x: plat.x + 42,
+          y: topY,
+          r: 13,
+          collected: false,
+          phase: idx * 0.7,
+        });
+      } else if (plat.tier >= 2 && (plat.tier >= 3 || idx % 3 === 1)) {
         items.push({
           type: 'boost',
           x: plat.x,
@@ -1416,7 +1561,7 @@
       }
     });
 
-    // 赛道沿途星星、爱心与地面加速道具
+    // 赛道沿途星星、爱心、地面加速道具与 🎁 随机宝箱
     let boostStep = 0;
     for (let x = 420; x < level.length - 360; x += 280) {
       const nearPlanet = level.planets.some((p) => Math.abs(p.x - x) < 120);
@@ -1433,7 +1578,11 @@
       boostStep += 1;
       let type = 'star';
       let r = 13;
-      if (boostStep % 6 === 2) {
+      if (boostStep === 1 || boostStep % 5 === 0) {
+        type = 'chest';
+        r = 20;
+        if (!nearObs) y = -30;
+      } else if (boostStep % 6 === 2) {
         type = 'boost';
         r = 18;
       } else if (x % 1400 < 280) {
@@ -1479,6 +1628,10 @@
     astro.hurtInvuln = 0;
     astro.slowTimer = 0;
     astro.boostTimer = 0;
+    astro.sizeMode = 'normal';
+    astro.sizeTimer = 0;
+    astro.scale = 1;
+    astro.outfitIdx = 0;
     astro.freezeCd = 0;
     astro.stealthCd = 0;
     astro.stealthTimer = 0;
@@ -1494,6 +1647,9 @@
     monster.x = -80;
     monster.y = 0;
     monster.vx = 0;
+    monster.vy = 0;
+    monster.onPlatform = null;
+    monster.jumpCd = 0;
     monster.waitTimer = level.waitTime || MONSTER_WAIT_TIME;
     monster.blocksLeft = MONSTER_MAX_BLOCKS;
     monster.frozenTimer = 0;
@@ -1703,7 +1859,7 @@
     const grounded =
       astro.y >= -0.5 || astro.onPlanet !== null || astro.onPlatform !== null || astro.coyoteTimer > 0;
     const altitudeTier = Math.min(3, Math.floor(Math.max(0, -astro.y) / 110));
-    const boostJumpMult = astro.boostTimer > 0 ? 1.07 : 1;
+    const boostJumpMult = (astro.boostTimer > 0 ? 1.07 : 1) * (astro.sizeMode === 'big' ? 1.06 : 1);
 
     if (grounded) {
       astro.vy = JUMP_VELOCITY * boostJumpMult;
@@ -1740,12 +1896,17 @@
   // === 受伤处理 ===
   function damageAstro(amount, reasonText) {
     if (astro.hurtInvuln > 0) return;
-    astro.hp = Math.max(0, astro.hp - amount);
+    const finalAmt = astro.sizeMode === 'big' ? Math.max(6, Math.round(amount * 0.5)) : amount;
+    astro.hp = Math.max(0, astro.hp - finalAmt);
     astro.hurtInvuln = 1.05;
     sfx.hit();
     triggerShake(8, 0.25);
     spawnParticles(astro.x, astro.y - 40, 18, '#fb7185', 180, 4.5, 0.5);
-    addFloatingText(astro.x, astro.y - 92, reasonText || `💥 -${amount}`, '#fda4af', 1.25);
+    const label =
+      astro.sizeMode === 'big'
+        ? `🛡️ 巨人护甲减伤 -${finalAmt}`
+        : reasonText || `💥 -${finalAmt}`;
+    addFloatingText(astro.x, astro.y - 92, label, '#fda4af', 1.25);
 
     hpPill.classList.remove('hurt');
     void hpPill.offsetWidth;
@@ -1944,13 +2105,26 @@
     if (astro.hurtInvuln > 0) astro.hurtInvuln = Math.max(0, astro.hurtInvuln - dt);
     if (astro.slowTimer > 0) astro.slowTimer = Math.max(0, astro.slowTimer - dt);
     if (astro.boostTimer > 0) astro.boostTimer = Math.max(0, astro.boostTimer - dt);
+    if (astro.sizeTimer > 0) {
+      astro.sizeTimer = Math.max(0, astro.sizeTimer - dt);
+      if (astro.sizeTimer === 0 && astro.sizeMode !== 'normal') {
+        astro.sizeMode = 'normal';
+        addFloatingText(astro.x, astro.y - 90, '✨ 体型恢复正常啦！', '#bae6fd', 1.15);
+      }
+    }
+    const targetScale = astro.sizeMode === 'big' ? 1.46 : astro.sizeMode === 'mini' ? 0.62 : 1;
+    astro.scale += (targetScale - astro.scale) * (1 - Math.exp(-10 * dt));
+
     if (astro.freezeCd > 0) astro.freezeCd = Math.max(0, astro.freezeCd - dt);
     if (astro.stealthCd > 0) astro.stealthCd = Math.max(0, astro.stealthCd - dt);
     if (astro.stealthTimer > 0) astro.stealthTimer = Math.max(0, astro.stealthTimer - dt);
     if (astro.blasterGlow > 0) astro.blasterGlow = Math.max(0, astro.blasterGlow - dt);
 
-    // 水平移动（加速道具触发极速冲刺！）
-    const speedFactor = (astro.slowTimer > 0 ? 0.58 : 1) * (astro.boostTimer > 0 ? BOOST_SPEED_MULT : 1);
+    // 水平移动（加速道具触发极速冲刺，迷你形态更灵巧！）
+    const speedFactor =
+      (astro.slowTimer > 0 ? 0.58 : 1) *
+      (astro.boostTimer > 0 ? BOOST_SPEED_MULT : 1) *
+      (astro.sizeMode === 'mini' ? 1.12 : 1);
     let moveDir = 0;
     if (input.backward) {
       moveDir = -1;
@@ -2114,9 +2288,10 @@
       // 🧊 被冻住完全不能动！
       monster.frozenTimer = Math.max(0, monster.frozenTimer - dt);
       monster.vx = 0;
+      monster.vy = 0;
       if (monster.frozenTimer === 0) {
-        spawnParticles(monster.x, -46, 18, '#bae6fd', 170, 5, 0.5);
-        addFloatingText(monster.x, -110, '💥 怪兽破冰解冻了！', '#fca5a5', 1.25);
+        spawnParticles(monster.x, monster.y - 46, 18, '#bae6fd', 170, 5, 0.5);
+        addFloatingText(monster.x, monster.y - 110, '💥 怪兽破冰解冻了！', '#fca5a5', 1.25);
       }
     } else if (monster.blockAnimTimer > 0) {
       // 🛡️ 举盾阻挡冰冻攻击时的短暂硬直
@@ -2195,13 +2370,112 @@
       monster.runPhase += dt * (monster.abilityTimer > 0 ? 12.5 : 8.5);
     }
 
-    // === 碰撞检测：收集物 ===
-    const astroCenterY = astro.y - (astro.ducking ? 24 : 40);
+    // === 怪兽立体追击系统：可跳上天空台阶 / 振翅升空追到平台上来！ ===
+    if (monster.waitTimer <= 0 && monster.frozenTimer <= 0) {
+      const sp = monster.species || MONSTER_SPECIES[0];
+      const isFlyer = sp.trait === 'fly' || sp.trait === 'float' || sp.trait === 'blink';
+      const activelyChasing =
+        monster.blockAnimTimer <= 0 && !astro.onPlanet && astro.stealthTimer <= 0;
+
+      if (monster.jumpCd > 0) {
+        monster.jumpCd = Math.max(0, monster.jumpCd - dt);
+      }
+
+      if (isFlyer) {
+        // 飞龙 / 章鱼王 / 幻影怪：直接悬浮升空追上高空台阶（安全星球时降回地面外徘徊）
+        const desiredY = activelyChasing ? Math.min(0, astro.y) : 0;
+        const diffY = desiredY - monster.y;
+        const maxStep = (diffY < 0 ? 185 : 225) * dt;
+        if (Math.abs(diffY) <= maxStep) {
+          monster.y = desiredY;
+        } else {
+          monster.y += Math.sign(diffY) * maxStep;
+        }
+        monster.vy = 0;
+        monster.onPlatform = null;
+      } else {
+        // 跳跃型怪兽（紫星怪 / 熔岩独眼龙 / 钢铁机甲怪）：真实逐层跳上天空台阶！
+        const prevMY = monster.y;
+        if (monster.onPlatform) {
+          const mp = monster.onPlatform;
+          if (Math.abs(monster.x - mp.x) <= mp.w * 0.5 + 22) {
+            monster.y = -mp.yOffset;
+            monster.vy = 0;
+          } else {
+            // 走到平台边缘时，若宇航员还在高处，顺势起跳跨向下一个台阶！
+            monster.onPlatform = null;
+            if (activelyChasing && astro.y <= monster.y + 30 && monster.jumpCd <= 0) {
+              monster.vy = -740;
+              monster.jumpCd = 0.55;
+              spawnParticles(monster.x, monster.y - 6, 8, sp.accent, 120, 4, 0.35);
+            }
+          }
+        }
+
+        // 判断是否起跳爬上更高的天空平台
+        const monsterGrounded = monster.y >= -0.5 || monster.onPlatform !== null;
+        if (activelyChasing && monsterGrounded && monster.jumpCd <= 0 && astro.y < monster.y - 46) {
+          const nearHigherPlat = (level.platforms || []).some(
+            (p) =>
+              p.yOffset > -monster.y + 28 &&
+              p.yOffset <= -monster.y + 205 &&
+              Math.abs(p.x - monster.x) < 280
+          );
+          if (nearHigherPlat || Math.abs(astro.x - monster.x) < 220) {
+            monster.vy = -830;
+            monster.onPlatform = null;
+            monster.jumpCd = 0.65;
+            spawnParticles(monster.x, monster.y - 6, 12, sp.accent, 150, 4.5, 0.4);
+          }
+        }
+
+        if (!monster.onPlatform) {
+          monster.vy += GRAVITY * 0.92 * dt;
+          monster.y += monster.vy * dt;
+
+          // 检测怪兽从上方落到天空台阶上
+          if (monster.vy >= 0 && activelyChasing) {
+            for (const plat of level.platforms || []) {
+              const surfaceY = -plat.yOffset;
+              const halfW = plat.w * 0.5 + 18;
+              if (
+                Math.abs(monster.x - plat.x) <= halfW &&
+                prevMY <= surfaceY + 26 &&
+                monster.y >= surfaceY - 4
+              ) {
+                if (plat.kind === 'spring' && astro.y < surfaceY - 30) {
+                  // 怪兽踩到弹射跳台也会一起弹上更高层！
+                  monster.y = surfaceY - 2;
+                  monster.vy = -960;
+                  monster.onPlatform = null;
+                  spawnParticles(monster.x, surfaceY, 14, sp.accent, 180, 4.5, 0.4);
+                } else {
+                  monster.y = surfaceY;
+                  monster.vy = 0;
+                  monster.onPlatform = plat;
+                  spawnParticles(monster.x, surfaceY, 6, sp.accent, 90, 3.5, 0.3);
+                }
+                break;
+              }
+            }
+          }
+
+          if (!monster.onPlatform && monster.y >= 0) {
+            monster.y = 0;
+            monster.vy = 0;
+          }
+        }
+      }
+    }
+
+    // === 碰撞检测：收集物（含 🎁 随机宝箱：变大 / 变小 / 换服装！） ===
+    const astroCenterY = astro.y - (astro.ducking ? 24 : 40) * astro.scale;
+    const pickupPad = 28 * Math.max(0.85, astro.scale);
     for (const item of collectibles) {
       if (item.collected) continue;
       const dx = astro.x - item.x;
       const dy = astroCenterY - item.y;
-      if (dx * dx + dy * dy < (item.r + 28) * (item.r + 28)) {
+      if (dx * dx + dy * dy < (item.r + pickupPad) * (item.r + pickupPad)) {
         item.collected = true;
         if (item.type === 'star') {
           astro.stars += 1;
@@ -2225,14 +2499,34 @@
           spawnParticles(item.x, item.y, 22, '#fde047', 210, 5, 0.55);
           spawnParticles(item.x, item.y, 14, '#22d3ee', 180, 4, 0.45);
           addFloatingText(item.x, item.y - 28, '🚀 极速冲刺！速度飙升！', '#fde047', 1.35);
+        } else if (item.type === 'chest') {
+          sfx.chestOpen();
+          spawnParticles(item.x, item.y, 20, '#fde047', 190, 5, 0.55);
+          spawnParticles(item.x, item.y, 16, '#f472b6', 170, 4.5, 0.5);
+          const choices = ['big', 'mini', 'outfit'].filter((c) => c !== astro.sizeMode);
+          const reward = pickRandom(choices);
+          if (reward === 'big') {
+            astro.sizeMode = 'big';
+            astro.sizeTimer = 8.5;
+            addFloatingText(item.x, item.y - 34, '🎁 变大啦！超级巨人宇航员！', '#fde047', 1.55);
+          } else if (reward === 'mini') {
+            astro.sizeMode = 'mini';
+            astro.sizeTimer = 8.5;
+            addFloatingText(item.x, item.y - 34, '🎁 变小啦！迷你灵巧形态！', '#67e8f9', 1.55);
+          } else {
+            const candidates = ASTRO_OUTFITS.map((_, i) => i).filter((i) => i !== astro.outfitIdx);
+            astro.outfitIdx = pickRandom(candidates);
+            const suit = ASTRO_OUTFITS[astro.outfitIdx];
+            addFloatingText(item.x, item.y - 34, `🎁 换装！穿上【${suit.name}】！`, '#f9a8d4', 1.6);
+          }
         }
       }
     }
 
     // === 动态障碍物移动 + 碰撞检测 ===
-    const aLeft = astro.x - 16;
-    const aRight = astro.x + 16;
-    const aTop = astro.y - (astro.ducking ? 42 : 74);
+    const aLeft = astro.x - 16 * astro.scale;
+    const aRight = astro.x + 16 * astro.scale;
+    const aTop = astro.y - (astro.ducking ? 42 : 74) * astro.scale;
     const aBottom = astro.y - 4;
     const dmg = level.damageBase || 20;
 
@@ -3110,6 +3404,51 @@
         ctx.font = 'bold 10px "PingFang SC", sans-serif';
         ctx.fillStyle = '#fef08a';
         ctx.fillText('加速', 0, 24);
+      } else if (item.type === 'chest') {
+        // 🎁 神秘星际随机宝箱（变大 / 变小 / 换服装）
+        const pulse = 1 + Math.sin(worldTime * 6 + item.phase) * 0.06;
+        ctx.translate(sx, sy);
+        ctx.scale(pulse, pulse);
+
+        const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 30);
+        glow.addColorStop(0, 'rgba(253, 224, 71, 0.72)');
+        glow.addColorStop(0.55, 'rgba(244, 114, 182, 0.36)');
+        glow.addColorStop(1, 'rgba(192, 132, 252, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 宝箱底座
+        ctx.fillStyle = '#7e22ce';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(-18, -11, 36, 24, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // 宝箱顶盖
+        ctx.fillStyle = '#a855f7';
+        ctx.beginPath();
+        ctx.roundRect(-19, -17, 38, 10, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // 金色锁扣与问号
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.roundRect(-5, -9, 10, 10, 3);
+        ctx.fill();
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#581c87';
+        ctx.fillText('?', 0, -3.5);
+
+        ctx.font = 'bold 10px "PingFang SC", sans-serif';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('🎁 宝箱', 0, 23);
       }
       ctx.restore();
     }
@@ -3264,7 +3603,9 @@
       ctx.restore();
     }
 
-    ctx.scale(astro.facing, 1);
+    const outfit = ASTRO_OUTFITS[astro.outfitIdx] || ASTRO_OUTFITS[0];
+    const scale = astro.scale || 1;
+    ctx.scale(astro.facing * scale, scale);
 
     const crouch = astro.ducking ? 0.72 : 1;
     const legSwing =
@@ -3272,12 +3613,27 @@
         ? Math.sin(astro.runPhase) * 9
         : 0;
 
+    // 黄金战甲装飘逸红披风（画在背包后方）
+    if (outfit.accessory === 'cape') {
+      const wave = Math.sin(worldTime * 11) * 5;
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-12, -50 * crouch);
+      ctx.quadraticCurveTo(-32, -36 * crouch + wave, -38, -14 * crouch + wave);
+      ctx.lineTo(-14, -20 * crouch);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
     // 喷气背包
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = outfit.pack;
     ctx.beginPath();
     ctx.roundRect(-24, -52 * crouch, 14, 28 * crouch, 5);
     ctx.fill();
-    ctx.fillStyle = '#0284c7';
+    ctx.fillStyle = outfit.packTrim;
     ctx.fillRect(-22, -46 * crouch, 10, 8 * crouch);
 
     // 空中或加速喷气火焰
@@ -3302,7 +3658,7 @@
     // 双腿
     ctx.lineWidth = 9;
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#e2e8f0';
+    ctx.strokeStyle = outfit.leg;
     ctx.beginPath();
     ctx.moveTo(-5, -22 * crouch);
     ctx.lineTo(-7 - legSwing, -4);
@@ -3311,27 +3667,36 @@
     ctx.stroke();
 
     // 太空靴
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = outfit.boot;
     ctx.beginPath();
     ctx.roundRect(-13 - legSwing, -8, 12, 8, 4);
     ctx.roundRect(2 + legSwing, -8, 12, 8, 4);
     ctx.fill();
 
-    // 白色宇航服身体
-    ctx.fillStyle = '#f8fafc';
+    // 宇航服身体（支持 6 套主题配色含彩虹星云渐变）
+    if (outfit.body === 'rainbow') {
+      const rb = ctx.createLinearGradient(-14, -52 * crouch, 14, -19 * crouch);
+      rb.addColorStop(0, '#f472b6');
+      rb.addColorStop(0.35, '#fde047');
+      rb.addColorStop(0.7, '#38bdf8');
+      rb.addColorStop(1, '#c084fc');
+      ctx.fillStyle = rb;
+    } else {
+      ctx.fillStyle = outfit.body;
+    }
     ctx.beginPath();
     ctx.roundRect(-14, -52 * crouch, 28, 33 * crouch, 10);
     ctx.fill();
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = outfit.stroke;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
 
     // 胸口控制面板
-    ctx.fillStyle = '#0ea5e9';
+    ctx.fillStyle = outfit.chest;
     ctx.beginPath();
     ctx.roundRect(-7, -43 * crouch, 14, 10 * crouch, 3);
     ctx.fill();
-    ctx.fillStyle = '#fde047';
+    ctx.fillStyle = outfit.accent;
     ctx.beginPath();
     ctx.arc(-2, -38 * crouch, 2.2, 0, Math.PI * 2);
     ctx.fill();
@@ -3341,7 +3706,7 @@
     ctx.fill();
 
     // 手臂 + ❄️ 冰冻射线枪
-    ctx.strokeStyle = '#f8fafc';
+    ctx.strokeStyle = outfit.body === 'rainbow' ? '#e9d5ff' : outfit.body;
     ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.moveTo(8, -42 * crouch);
@@ -3360,19 +3725,18 @@
 
     // 头盔
     const headY = -63 * crouch;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = outfit.helmet;
     ctx.beginPath();
     ctx.arc(0, headY, 18, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#bae6fd';
+    ctx.strokeStyle = outfit.helmetStroke;
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    // 蓝色面罩
+    // 主题渐变面罩
     const visorGrad = ctx.createLinearGradient(-10, headY - 10, 12, headY + 10);
-    visorGrad.addColorStop(0, '#0f172a');
-    visorGrad.addColorStop(0.6, '#1e3a8a');
-    visorGrad.addColorStop(1, '#38bdf8');
+    visorGrad.addColorStop(0, outfit.visorA);
+    visorGrad.addColorStop(1, outfit.visorB);
     ctx.fillStyle = visorGrad;
     ctx.beginPath();
     ctx.roundRect(-8, headY - 10, 21, 17, 8);
@@ -3382,6 +3746,8 @@
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(0, headY - 2, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
     ctx.arc(8, headY - 2, 2.6, 0, Math.PI * 2);
     ctx.fill();
     // 面罩高光
@@ -3390,41 +3756,97 @@
     ctx.ellipse(-3, headY - 6, 4, 2, -0.4, 0, Math.PI * 2);
     ctx.fill();
 
-    // 头顶小天线
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(-2, headY - 18);
-    ctx.lineTo(-4, headY - 26);
-    ctx.stroke();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.arc(-4, headY - 27, 3.2, 0, Math.PI * 2);
-    ctx.fill();
+    // 服装专属头饰（小皇冠 / 赛博猫耳 / 星星光环 / 天线）
+    if (outfit.accessory === 'crown') {
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-9, headY - 16);
+      ctx.lineTo(-11, headY - 27);
+      ctx.lineTo(-4, headY - 21);
+      ctx.lineTo(0, headY - 29);
+      ctx.lineTo(4, headY - 21);
+      ctx.lineTo(11, headY - 27);
+      ctx.lineTo(9, headY - 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (outfit.accessory === 'catEars') {
+      ctx.fillStyle = '#22d3ee';
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-12, headY - 14);
+      ctx.lineTo(-14, headY - 27);
+      ctx.lineTo(-3, headY - 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4, headY - 18);
+      ctx.lineTo(13, headY - 27);
+      ctx.lineTo(12, headY - 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (outfit.accessory === 'starHalo') {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, headY - 23, 14, 4.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      // 经典头顶小天线
+      ctx.strokeStyle = outfit.boot;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-2, headY - 18);
+      ctx.lineTo(-4, headY - 26);
+      ctx.stroke();
+      ctx.fillStyle = outfit.accent;
+      ctx.beginPath();
+      ctx.arc(-4, headY - 27, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
 
-    // 隐身光圈外框
+    // 状态头标（隐身 / 加速 / 变大 / 变小）
+    const tagY = sy - 86 * scale;
     if (astro.stealthTimer > 0) {
       ctx.save();
       ctx.strokeStyle = 'rgba(216, 180, 254, 0.75)';
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
-      ctx.arc(sx, sy - 38, 36, 0, Math.PI * 2);
+      ctx.arc(sx, sy - 38 * scale, 36 * scale, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.font = 'bold 12px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#e9d5ff';
-      ctx.fillText(`👻 隐身 ${astro.stealthTimer.toFixed(1)}s`, sx, sy - 86);
+      ctx.fillText(`👻 隐身 ${astro.stealthTimer.toFixed(1)}s`, sx, tagY);
       ctx.restore();
     } else if (astro.boostTimer > 0) {
       ctx.save();
       ctx.font = 'bold 12px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fde047';
-      ctx.fillText(`🚀 极速冲刺 ${astro.boostTimer.toFixed(1)}s`, sx, sy - 88);
+      ctx.fillText(`🚀 极速冲刺 ${astro.boostTimer.toFixed(1)}s`, sx, tagY);
+      ctx.restore();
+    } else if (astro.sizeMode !== 'normal' && astro.sizeTimer > 0) {
+      ctx.save();
+      ctx.font = 'bold 12px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = astro.sizeMode === 'big' ? '#fde047' : '#67e8f9';
+      ctx.fillText(
+        astro.sizeMode === 'big'
+          ? `🍄 巨人形态 ${astro.sizeTimer.toFixed(1)}s`
+          : `✨ 迷你形态 ${astro.sizeTimer.toFixed(1)}s`,
+        sx,
+        tagY
+      );
       ctx.restore();
     }
   }
@@ -3439,11 +3861,13 @@
     ctx.save();
     ctx.translate(sx, sy);
 
-    // 地面阴影
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
-    ctx.beginPath();
-    ctx.ellipse(0, 2, 34, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 地面或平台阴影
+    if (monster.y >= -6 || monster.onPlatform) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 34, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     const isFloat = sp.trait === 'float' || sp.trait === 'blink' || sp.trait === 'fly';
     const stomp =
