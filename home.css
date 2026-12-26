@@ -115,6 +115,14 @@ a.game-card:hover {
   color: #b82167;
 }
 
+.cover-space {
+  background: linear-gradient(135deg, #161d4f 0%, #3b1d75 55%, #0e7490 100%);
+}
+
+.space-tag {
+  color: #0e7490;
+}
+
 .cover-soon {
   background: linear-gradient(135deg, #ede9fe 0%, #e0f2fe 100%);
 }

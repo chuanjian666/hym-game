@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>逃离宇宙 · 星际大冒险</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部状态栏 -->
+    <header id="hud">
+      <div class="hud-left">
+        <a class="icon-btn home-link" href="../../index.html" title="返回游戏主页" aria-label="返回游戏主页">🏠</a>
+        <div class="pill level-pill" id="levelLabel">第 1 关 · 月球基地</div>
+        <div class="pill hp-pill" id="hpPill" aria-label="宇航员生命值">
+          <span class="hp-icon">💖</span>
+          <div class="hp-track">
+            <div class="hp-fill" id="hpFill"></div>
+          </div>
+          <span class="hp-text" id="hpText">100</span>
+        </div>
+        <div class="pill star-pill" title="收集星星">⭐ <span id="starCount">0</span></div>
+      </div>
+
+      <div class="progress-wrap" aria-label="前往传送门进度">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+          <div class="marker monster-marker" id="monsterMarker" title="宇宙怪兽">👾</div>
+          <div class="marker astro-marker" id="astroMarker" title="宇航员">👩‍🚀</div>
+          <div class="marker portal-marker" title="星际传送门">🌀</div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="pill shield-pill" id="shieldPill" title="怪兽剩余格挡次数（每局最多 2 次）">
+          <span>怪兽护盾</span>
+          <span class="shield-icons" id="shieldIcons">🛡️🛡️</span>
+        </div>
+        <div class="pill monster-pill" id="monsterStatus">怪兽苏醒 2.5s</div>
+        <button class="icon-btn" id="menuBtn" title="选择关卡" aria-label="选择关卡">☰</button>
+        <button class="icon-btn" id="soundBtn" title="音效开关" aria-label="音效开关">🔊</button>
+        <button class="icon-btn" id="restartBtn" title="重新开始" aria-label="重新开始">↻</button>
+      </div>
+    </header>
+
+    <!-- 主舞台 -->
+    <main id="stageWrap">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- 开始与选关卡片 -->
+      <section class="overlay" id="startOverlay">
+        <div class="card start-card">
+          <div class="card-badge">🚀 星际追逐大冒险 🌀</div>
+          <h1>逃离宇宙</h1>
+          <div class="char-preview">
+            <div class="preview-item astro-card">
+              <span class="preview-emoji">👩‍🚀</span>
+              <strong>小宇航员</strong>
+              <small>❄️ 冰冻光线 · 👻 隐身斗篷 · 喷气二段跳</small>
+            </div>
+            <div class="preview-vs">⚡ 冲向传送门</div>
+            <div class="preview-item monster-card">
+              <span class="preview-emoji">👾</span>
+              <strong>宇宙怪兽</strong>
+              <small>🛡️ 能量护盾格挡（每局仅限 2 次）</small>
+            </div>
+          </div>
+          <ul class="rules-list">
+            <li>共 <strong>10 个随机宇宙星域</strong>，每局障碍、火球流星、巡逻飞碟与 <strong>🪐 安全星球</strong>都会<strong>全新随机生成</strong>，越往后越刺激！</li>
+            <li>跳到空中的 <strong>🪐 安全星球</strong>上站稳，怪兽就<strong>不会来抓你</strong>，可以安全喘口气等技能冷却！</li>
+            <li>点 <strong>❄️ 冰冻</strong>（E）冻住怪兽，但怪兽每局能 <strong>🛡️ 阻挡攻击 2 次</strong>；点 <strong>👻 隐身</strong>（F）让怪兽找不到你！</li>
+          </ul>
+          <div class="level-select" id="levelSelect" aria-label="选择星域关卡"></div>
+          <button class="primary-btn" id="startBtn">开启星际逃亡 ▶</button>
+        </div>
+      </section>
+
+      <!-- 结算界面 -->
+      <section class="overlay hidden" id="endOverlay">
+        <div class="card end-card">
+          <div class="end-emoji" id="endEmoji">🌀</div>
+          <h2 id="endTitle">成功穿越传送门！</h2>
+          <p id="endDesc">小宇航员顺利逃离这片危险星域啦！</p>
+          <div class="end-stats">
+            <div class="stat-box"><span>收集星星</span><strong id="endStars">0</strong></div>
+            <div class="stat-box"><span>逃亡用时</span><strong id="endTime">0.0s</strong></div>
+            <div class="stat-box"><span>冰冻怪兽</span><strong id="endFreezes">0 次</strong></div>
+          </div>
+          <div class="end-actions">
+            <button class="primary-btn" id="nextBtn">下一星域 ▶</button>
+            <button class="secondary-btn" id="retryBtn">再挑战一次</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部操作区（键鼠/触屏全支持） -->
+    <footer id="controls">
+      <div class="controls-left">
+        <button class="ctrl-btn backward-btn" id="btnBackward" data-action="backward" type="button">
+          <span class="ctrl-icon">⬅</span>
+          <span class="ctrl-text">后退</span>
+          <kbd>← / A</kbd>
+        </button>
+        <button class="ctrl-btn forward-btn" id="btnForward" data-action="forward" type="button">
+          <span class="ctrl-icon">➡</span>
+          <span class="ctrl-text">前进</span>
+          <kbd>→ / D</kbd>
+        </button>
+      </div>
+
+      <div class="controls-center">
+        <label class="auto-run-toggle" title="开启后宇航员会自动往前冲，按住后退可随时往回走">
+          <input type="checkbox" id="autoRunCheck" />
+          <span>自动前进</span>
+        </label>
+      </div>
+
+      <div class="controls-right">
+        <button class="ctrl-btn duck-btn" id="btnDuck" data-action="duck" type="button">
+          <span class="ctrl-icon">⬇</span>
+          <span class="ctrl-text">下蹲</span>
+          <kbd>↓ / S</kbd>
+        </button>
+        <button class="ctrl-btn jump-btn" id="btnJump" data-action="jump" type="button">
+          <span class="ctrl-icon">🚀</span>
+          <span class="ctrl-text">跳跃</span>
+          <kbd>↑ / 空格</kbd>
+        </button>
+        <button class="ctrl-btn freeze-btn ready" id="btnFreeze" data-action="freeze" type="button">
+          <span class="ctrl-icon">❄️</span>
+          <span class="ctrl-text" id="freezeText">冰冻</span>
+          <kbd id="freezeSub">E / 冻怪兽</kbd>
+        </button>
+        <button class="ctrl-btn stealth-btn ready" id="btnStealth" data-action="stealth" type="button">
+          <span class="ctrl-icon">👻</span>
+          <span class="ctrl-text" id="stealthText">隐身</span>
+          <kbd id="stealthSub">F / 躲追击</kbd>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

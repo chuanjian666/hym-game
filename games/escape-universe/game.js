@@ -1,0 +1,2603 @@
+(() => {
+  'use strict';
+
+  // === DOM 元素 ===
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const levelLabel = document.getElementById('levelLabel');
+  const hpPill = document.getElementById('hpPill');
+  const hpFill = document.getElementById('hpFill');
+  const hpText = document.getElementById('hpText');
+  const starCountEl = document.getElementById('starCount');
+  const progressFill = document.getElementById('progressFill');
+  const monsterMarker = document.getElementById('monsterMarker');
+  const astroMarker = document.getElementById('astroMarker');
+  const shieldPill = document.getElementById('shieldPill');
+  const shieldIcons = document.getElementById('shieldIcons');
+  const monsterStatus = document.getElementById('monsterStatus');
+  const menuBtn = document.getElementById('menuBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const startOverlay = document.getElementById('startOverlay');
+  const levelSelect = document.getElementById('levelSelect');
+  const startBtn = document.getElementById('startBtn');
+  const endOverlay = document.getElementById('endOverlay');
+  const endEmoji = document.getElementById('endEmoji');
+  const endTitle = document.getElementById('endTitle');
+  const endDesc = document.getElementById('endDesc');
+  const endStars = document.getElementById('endStars');
+  const endTime = document.getElementById('endTime');
+  const endFreezes = document.getElementById('endFreezes');
+  const nextBtn = document.getElementById('nextBtn');
+  const retryBtn = document.getElementById('retryBtn');
+
+  const btnBackward = document.getElementById('btnBackward');
+  const btnForward = document.getElementById('btnForward');
+  const btnDuck = document.getElementById('btnDuck');
+  const btnJump = document.getElementById('btnJump');
+  const btnFreeze = document.getElementById('btnFreeze');
+  const freezeText = document.getElementById('freezeText');
+  const freezeSub = document.getElementById('freezeSub');
+  const btnStealth = document.getElementById('btnStealth');
+  const stealthText = document.getElementById('stealthText');
+  const stealthSub = document.getElementById('stealthSub');
+  const autoRunCheck = document.getElementById('autoRunCheck');
+
+  // === 核心游戏参数（严格遵循小朋友设计） ===
+  const ASTRO_SPEED = 325;         // 宇航员移动速度 (px/s)
+  const MONSTER_WAIT_TIME = 2.5;   // 开局怪兽苏醒倒计时 (s)
+  const MONSTER_MAX_BLOCKS = 2;    // 怪兽每局最多阻挡攻击 2 次！
+  const FREEZE_COOLDOWN = 4.2;     // 冰冻光线冷却时间 (s)
+  const FREEZE_DURATION = 3.8;     // 怪兽被冻住的持续时间 (s)
+  const STEALTH_COOLDOWN = 7.5;    // 隐身技能冷却时间 (s)
+  const STEALTH_DURATION = 3.6;    // 隐身持续时间 (s)
+  const MAX_HP = 100;
+  const GRAVITY = 1850;            // 轻微太空低重力手感
+  const JUMP_VELOCITY = -720;
+  const DOUBLE_JUMP_VELOCITY = -650;
+  const COYOTE_TIME = 0.14;
+  const JUMP_BUFFER_TIME = 0.15;
+
+  // === 音效合成 (Web Audio API) ===
+  class SoundFX {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+    }
+
+    unlock() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      soundBtn.textContent = this.muted ? '🔇' : '🔊';
+    }
+
+    tone(freq, endFreq, duration, type = 'sine', volume = 0.12, delay = 0) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    jump(isDouble = false) {
+      if (isDouble) {
+        this.tone(420, 920, 0.16, 'triangle', 0.12);
+        this.tone(680, 1240, 0.14, 'sine', 0.09, 0.03);
+      } else {
+        this.tone(300, 680, 0.15, 'triangle', 0.13);
+        this.tone(480, 860, 0.11, 'sine', 0.07, 0.02);
+      }
+    }
+
+    duck() {
+      this.tone(280, 150, 0.09, 'sine', 0.08);
+    }
+
+    star() {
+      this.tone(880, 1320, 0.1, 'sine', 0.11);
+      this.tone(1320, 1760, 0.14, 'triangle', 0.09, 0.05);
+    }
+
+    heal() {
+      this.tone(523, 659, 0.12, 'sine', 0.12);
+      this.tone(659, 880, 0.16, 'triangle', 0.11, 0.08);
+      this.tone(880, 1046, 0.2, 'sine', 0.1, 0.16);
+    }
+
+    battery() {
+      this.tone(600, 1200, 0.12, 'triangle', 0.11);
+      this.tone(900, 1600, 0.15, 'sine', 0.1, 0.07);
+    }
+
+    planetSafe() {
+      this.tone(523, 784, 0.14, 'sine', 0.1);
+      this.tone(784, 1046, 0.2, 'triangle', 0.09, 0.07);
+    }
+
+    freezeShoot() {
+      this.tone(1280, 520, 0.18, 'sine', 0.12);
+      this.tone(1680, 860, 0.16, 'triangle', 0.09, 0.03);
+    }
+
+    freezeHit() {
+      const notes = [1046, 1318, 1568, 2093];
+      notes.forEach((n, i) => {
+        this.tone(n, n * 0.98, 0.22, 'triangle', 0.1, i * 0.04);
+      });
+    }
+
+    monsterBlock() {
+      this.tone(240, 520, 0.14, 'sawtooth', 0.11);
+      this.tone(640, 320, 0.22, 'square', 0.09, 0.05);
+      this.tone(880, 440, 0.18, 'triangle', 0.08, 0.1);
+    }
+
+    stealthOn() {
+      this.tone(720, 1180, 0.22, 'sine', 0.1);
+      this.tone(540, 960, 0.26, 'triangle', 0.08, 0.06);
+    }
+
+    hit() {
+      this.tone(220, 80, 0.2, 'sawtooth', 0.12);
+      this.tone(150, 65, 0.22, 'square', 0.07, 0.03);
+    }
+
+    portalWin() {
+      const notes = [523, 659, 784, 1046, 1318, 1568];
+      notes.forEach((n, i) => {
+        this.tone(n, n * 1.03, i === notes.length - 1 ? 0.55 : 0.16, 'triangle', 0.13, i * 0.09);
+      });
+    }
+
+    lose() {
+      const notes = [420, 360, 300, 210];
+      notes.forEach((n, i) => {
+        this.tone(n, n * 0.92, 0.24, 'sawtooth', 0.09, i * 0.12);
+      });
+    }
+  }
+
+  const sfx = new SoundFX();
+
+  // === 10 个难度递进的随机宇宙星域关卡 ===
+  const PLANET_PALETTES = [
+    { colorA: '#60a5fa', colorB: '#1d4ed8', ringColor: '#fde047', label: '蓝星安全区' },
+    { colorA: '#f472b6', colorB: '#9d174d', ringColor: '#fbcfe8', label: '糖果星安全区' },
+    { colorA: '#34d399', colorB: '#047857', ringColor: '#a7f3d0', label: '翡翠星安全区' },
+    { colorA: '#fbbf24', colorB: '#b45309', ringColor: '#fef08a', label: '土星安全区' },
+    { colorA: '#c084fc', colorB: '#6d28d9', ringColor: '#f0abfc', label: '幻紫星安全区' },
+    { colorA: '#67e8f9', colorB: '#0284c7', ringColor: '#e0f2fe', label: '冰晶星安全区' },
+    { colorA: '#fb7185', colorB: '#be123c', ringColor: '#fecdd3', label: '炽红星安全区' },
+  ];
+
+  const LEVELS = [
+    {
+      name: '第 1 关 · 月球基地',
+      shortName: '月球基地',
+      stars: 1,
+      length: 5200,
+      monsterSpeed: 215,
+      waitTime: 2.5,
+      density: 0.96,
+      comboChance: 0.18,
+      movingChance: 0.15,
+      damageBase: 18,
+      skyTop: '#060a1f',
+      skyMid: '#131d4a',
+      skyBottom: '#1e2f6e',
+      nebulaA: 'rgba(56, 189, 248, 0.20)',
+      nebulaB: 'rgba(167, 139, 250, 0.18)',
+      groundTop: '#566494',
+      groundBottom: '#2d375c',
+      railColor: '#38bdf8',
+      portalColor: '#22d3ee',
+      planets: [],
+      obstacles: [],
+    },
+    {
+      name: '第 2 关 · 彩霞星云',
+      shortName: '彩霞星云',
+      stars: 2,
+      length: 6000,
+      monsterSpeed: 232,
+      waitTime: 2.4,
+      density: 1.08,
+      comboChance: 0.26,
+      movingChance: 0.25,
+      damageBase: 18,
+      skyTop: '#16082c',
+      skyMid: '#311259',
+      skyBottom: '#5a1e69',
+      nebulaA: 'rgba(244, 114, 182, 0.25)',
+      nebulaB: 'rgba(56, 189, 248, 0.18)',
+      groundTop: '#6c5694',
+      groundBottom: '#3c2a5e',
+      railColor: '#f472b6',
+      portalColor: '#c084fc',
+      planets: [],
+      obstacles: [],
+    },
+    {
+      name: '第 3 关 · 冰晶行星',
+      shortName: '冰晶行星',
+      stars: 3,
+      length: 6800,
+      monsterSpeed: 246,
+      waitTime: 2.3,
+      density: 1.18,
+      comboChance: 0.34,
+      movingChance: 0.34,
+      damageBase: 20,
+      skyTop: '#031526',
+      skyMid: '#093454',
+      skyBottom: '#105975',
+      nebulaA: 'rgba(103, 232, 249, 0.24)',
+      nebulaB: 'rgba(52, 211, 153, 0.20)',
+      groundTop: '#4c86a8',
+      groundBottom: '#234c69',
+      railColor: '#67e8f9',
+      portalColor: '#34d399',
+      planets: [],
+      obstacles: [],
+    },
+    {
+      name: '第 4 关 · 熔岩黑洞',
+      shortName: '熔岩黑洞',
+      stars: 4,
+      length: 7500,
+      monsterSpeed: 258,
+      waitTime: 2.2,
+      density: 1.28,
+      comboChance: 0.42,
+      movingChance: 0.42,
+      damageBase: 20,
+      skyTop: '#1c0714',
+      skyMid: '#431126',
+      skyBottom: '#6b1d2b',
+      nebulaA: 'rgba(251, 146, 60, 0.24)',
+      nebulaB: 'rgba(244, 63, 94, 0.22)',
+      groundTop: '#7a4554',
+      groundBottom: '#42202c',
+      railColor: '#fb923c',
+      portalColor: '#f472b6',
+      planets: [],
+      obstacles: [],
+    },
+    {
+      name: '第 5 关 · 时空裂隙',
+      shortName: '时空裂隙',
+      stars: 5,
+      length: 8200,
+      monsterSpeed: 268,
+      waitTime: 2.1,
+      density: 1.38,
+      comboChance: 0.48,
+      movingChance: 0.48,
+      damageBase: 22,
+      skyTop: '#05051a',
+      skyMid: '#18104a',
+      skyBottom: '#2d136b',
+      nebulaA: 'rgba(139, 92, 246, 0.28)',
+      nebulaB: 'rgba(34, 211, 238, 0.24)',
+      groundTop: '#5b52a3',
+      groundBottom: '#2b2459',
+      railColor: '#a78bfa',
+      portalColor: '#38bdf8',
+      planets: [],
+      obstacles: [],
+    },
+    {
+      name: '第 6 关 · 陨石风暴',
+      shortName: '陨石风暴',
+      stars: 6,
+      length: 8800,
+      monsterSpeed: 276,
+      waitTime: 2.0,
+      density: 1.46,
+      comboChance: 0.54,
+      movingChance: 0.54,
+      damageBase: 22,
+      skyTop: '#1a0f08',
+      skyMid: '#3d2110',
+      skyBottom: '#693418',
+      nebulaA: 'rgba(251, 191, 36, 0.24)',
+      nebulaB: 'rgba(249, 115, 22, 0.22)',
+      groundTop: '#8c5a3c',
+      groundBottom: '#4a2b19',
+      railColor: '#fbbf24',
+      portalColor: '#fb923c',
+      planets: [],
+      obstacles: [],
+    },
+    {
+      name: '第 7 关 · 暗物质峡谷',
+      shortName: '暗物质谷',
+      stars: 7,
+      length: 9400,
+      monsterSpeed: 284,
+      waitTime: 1.9,
+      density: 1.54,
+      comboChance: 0.6,
+      movingChance: 0.6,
+      damageBase: 24,
+      skyTop: '#090314',
+      skyMid: '#1e0b3b',
+      skyBottom: '#3b1266',
+      nebulaA: 'rgba(192, 132, 252, 0.26)',
+      nebulaB: 'rgba(99, 102, 241, 0.24)',
+      groundTop: '#553c8b',
+      groundBottom: '#251847',
+      railColor: '#e879f9',
+      portalColor: '#a855f7',
+      planets: [],
+      obstacles: [],
+    },
+    {
+      name: '第 8 关 · 超新星爆发',
+      shortName: '超新星爆',
+      stars: 8,
+      length: 10000,
+      monsterSpeed: 291,
+      waitTime: 1.85,
+      density: 1.62,
+      comboChance: 0.66,
+      movingChance: 0.66,
+      damageBase: 24,
+      skyTop: '#240710',
+      skyMid: '#5c1220',
+      skyBottom: '#9a2824',
+      nebulaA: 'rgba(253, 224, 71, 0.26)',
+      nebulaB: 'rgba(244, 63, 94, 0.28)',
+      groundTop: '#9c4a4a',
+      groundBottom: '#4f1e22',
+      railColor: '#fde047',
+      portalColor: '#fb7185',
+      planets: [],
+      obstacles: [],
+    },
+    {
+      name: '第 9 关 · 银河迷宫',
+      shortName: '银河迷宫',
+      stars: 9,
+      length: 10600,
+      monsterSpeed: 298,
+      waitTime: 1.8,
+      density: 1.7,
+      comboChance: 0.72,
+      movingChance: 0.72,
+      damageBase: 25,
+      skyTop: '#02121f',
+      skyMid: '#072f4a',
+      skyBottom: '#134e6f',
+      nebulaA: 'rgba(45, 212, 191, 0.26)',
+      nebulaB: 'rgba(56, 189, 248, 0.26)',
+      groundTop: '#367588',
+      groundBottom: '#183d4d',
+      railColor: '#2dd4bf',
+      portalColor: '#67e8f9',
+      planets: [],
+      obstacles: [],
+    },
+    {
+      name: '第 10 关 · 终极黑洞',
+      shortName: '终极黑洞',
+      stars: 10,
+      length: 11400,
+      monsterSpeed: 305,
+      waitTime: 1.7,
+      density: 1.78,
+      comboChance: 0.78,
+      movingChance: 0.78,
+      damageBase: 26,
+      skyTop: '#03010a',
+      skyMid: '#180733',
+      skyBottom: '#3e0e4e',
+      nebulaA: 'rgba(244, 114, 182, 0.30)',
+      nebulaB: 'rgba(34, 211, 238, 0.30)',
+      groundTop: '#4c3575',
+      groundBottom: '#1c1033',
+      railColor: '#f472b6',
+      portalColor: '#22d3ee',
+      planets: [],
+      obstacles: [],
+    },
+  ];
+
+  // === 强随机关卡生成器（每局都会生成全新的安全星球与高难障碍组合！） ===
+  function randRange(min, max) {
+    return min + Math.random() * (max - min);
+  }
+
+  function pickRandom(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function makeSingleObstacle(x, idx, level, forceCategory = null) {
+    const groundTypes = idx >= 2 ? ['meteor', 'laserLow', 'laserTall', 'blackhole', 'comet'] : ['meteor', 'laserLow', 'blackhole', 'comet'];
+    const airTypes = ['ufo', 'beam'];
+    let type;
+    if (forceCategory === 'ground') {
+      type = pickRandom(groundTypes);
+    } else if (forceCategory === 'air') {
+      type = pickRandom(airTypes);
+    } else {
+      const pool = [...groundTypes, ...airTypes, ...(idx >= 4 ? ['comet', 'laserTall', 'ufo'] : [])];
+      type = pickRandom(pool);
+    }
+
+    if (type === 'meteor') {
+      const w = Math.round(randRange(50, 68));
+      const h = Math.round(randRange(50, 68));
+      return { type, x, w, h };
+    }
+    if (type === 'laserLow') {
+      return { type, x, w: Math.round(randRange(42, 50)), h: Math.round(randRange(62, 78)) };
+    }
+    if (type === 'laserTall') {
+      return { type, x, w: Math.round(randRange(44, 54)), h: Math.round(randRange(96, 114)) };
+    }
+    if (type === 'blackhole') {
+      return { type, x, w: Math.round(randRange(92, 128)), h: 20 };
+    }
+    if (type === 'comet') {
+      const speedX = Math.round(randRange(125 + idx * 14, 185 + idx * 18));
+      return { type, x, startX: x, w: 54, h: 48, speedX, activated: false };
+    }
+    if (type === 'ufo') {
+      const isMoving = Math.random() < level.movingChance;
+      const patrolAmp = isMoving ? Math.round(randRange(48, 92)) : 0;
+      const patrolSpd = isMoving ? randRange(2.1, 3.4) : 0;
+      const swoopSpeed = isMoving && idx >= 3 && Math.random() < 0.45 ? Math.round(randRange(75, 130)) : 0;
+      return {
+        type,
+        x,
+        baseX: x,
+        w: Math.round(randRange(94, 114)),
+        bottomY: Math.round(randRange(60, 68)),
+        patrolAmp,
+        patrolSpd,
+        patrolPhase: Math.random() * Math.PI * 2,
+        swoopSpeed,
+      };
+    }
+    // beam
+    return {
+      type: 'beam',
+      x,
+      w: Math.round(randRange(122, 162)),
+      bottomY: Math.round(randRange(59, 66)),
+    };
+  }
+
+  function generateLevelContent(level, idx) {
+    // 1. 随机生成安全星球（数量、间距、高度、大小、颜色每局都不同！）
+    const planets = [];
+    let px = Math.round(randRange(960, 1280));
+    while (px < level.length - 680) {
+      const pal = pickRandom(PLANET_PALETTES);
+      planets.push({
+        x: px,
+        yOffset: Math.round(randRange(128, 174)),
+        r: Math.round(randRange(48, 60)),
+        colorA: pal.colorA,
+        colorB: pal.colorB,
+        ring: Math.random() < 0.55,
+        ringColor: pal.ringColor,
+        label: pal.label,
+      });
+      px += Math.round(randRange(1120, 1520));
+    }
+
+    // 2. 随机生成密集而公平的障碍序列 + 随机连招！
+    const obstacles = [];
+    const baseGapMin = Math.max(245, 365 - idx * 14);
+    const baseGapMax = Math.max(335, 510 - idx * 19);
+    let cursor = Math.round(randRange(520, 650));
+
+    while (cursor < level.length - 400) {
+      // 稍微避开星球正下方的起跳区域，防止体验卡顿
+      const tooCloseToPlanet = planets.find((p) => Math.abs(p.x - cursor) < 105);
+      if (tooCloseToPlanet) {
+        cursor = tooCloseToPlanet.x + 150 + Math.round(randRange(20, 70));
+        continue;
+      }
+
+      const first = makeSingleObstacle(cursor, idx, level);
+      obstacles.push(first);
+
+      // 根据关卡难度随机触发连招（双连跳 / 跳接蹲 / 蹲接跳）！
+      const isCombo = Math.random() < level.comboChance && cursor < level.length - 740;
+      if (isCombo) {
+        const firstIsAir = first.type === 'ufo' || first.type === 'beam';
+        const comboType = Math.random();
+        let nextCat = 'ground';
+        let comboGap = Math.round(randRange(245, 305));
+        if (firstIsAir) {
+          // 蹲接跳
+          nextCat = 'ground';
+          comboGap = Math.round(randRange(225, 285));
+        } else if (comboType < 0.52) {
+          // 跳接蹲
+          nextCat = 'air';
+          comboGap = Math.round(randRange(270, 325));
+        } else {
+          // 双连跳
+          nextCat = 'ground';
+          comboGap = Math.round(randRange(255, 315));
+        }
+        const secondX = cursor + comboGap;
+        const hitsPlanet = planets.some((p) => Math.abs(p.x - secondX) < 105);
+        if (!hitsPlanet && secondX < level.length - 380) {
+          const second = makeSingleObstacle(secondX, idx, level, nextCat);
+          obstacles.push(second);
+          cursor = secondX;
+        }
+      }
+
+      cursor += Math.round(randRange(baseGapMin, baseGapMax));
+    }
+
+    level.planets = planets;
+    level.obstacles = obstacles;
+  }
+
+  // === 背景静态星辰 ===
+  const bgStars = Array.from({ length: 130 }, (_, i) => ({
+    x: (i * 197.3) % 2400,
+    y: (i * 113.7) % 1000,
+    r: 0.9 + (i % 4) * 0.65,
+    twinkleOffset: (i * 0.9) % (Math.PI * 2),
+    parallax: 0.06 + (i % 3) * 0.06,
+    color: i % 7 === 0 ? '#bae6fd' : i % 11 === 0 ? '#fbcfe8' : i % 13 === 0 ? '#fef08a' : '#ffffff',
+  }));
+
+  // === 输入状态 ===
+  const input = {
+    forward: false,
+    backward: false,
+    duck: false,
+    autoRun: false,
+    jumpBuffer: 0,
+  };
+
+  // === 游戏全局状态 ===
+  let currentLevelIdx = 0;
+  let state = 'menu'; // 'menu' | 'playing' | 'enteringPortal' | 'win' | 'lose'
+  let stageW = 960;
+  let stageH = 540;
+  let groundY = 430;
+  let cameraX = 0;
+  let elapsed = 0;
+  let worldTime = 0;
+  let shakeTimer = 0;
+  let shakePower = 0;
+
+  let collectibles = [];
+  let particles = [];
+  let floatingTexts = [];
+  let freezeBeams = [];
+  let shieldBursts = [];
+  let shootingStars = [];
+  let shootingStarTimer = 1.5;
+
+  const astro = {
+    x: 240,
+    y: 0, // 0 = 地面，负数 = 空中
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    ducking: false,
+    jumpsUsed: 0,
+    coyoteTimer: 0,
+    hp: MAX_HP,
+    stars: 0,
+    hurtInvuln: 0,
+    slowTimer: 0,
+    freezeCd: 0,
+    stealthCd: 0,
+    stealthTimer: 0,
+    onPlanet: null, // 当前站立的安全星球对象，或者 null
+    planetSafeAnnounced: false,
+    runPhase: 0,
+    blasterGlow: 0,
+    freezesSucceeded: 0,
+    portalProgress: 0,
+  };
+
+  const monster = {
+    x: -90,
+    y: 0,
+    vx: 0,
+    waitTimer: MONSTER_WAIT_TIME,
+    blocksLeft: MONSTER_MAX_BLOCKS, // 每局仅限 2 次阻挡！
+    frozenTimer: 0,
+    blockAnimTimer: 0, // 举盾格挡动画与短暂硬直
+    pacingDir: 1,
+    pacingPhase: 0,
+    runPhase: 0,
+    confused: false,
+    blockedByPlanet: false,
+    stepTimer: 0,
+  };
+
+  // === 关卡选择按钮渲染 ===
+  function renderLevelButtons() {
+    levelSelect.innerHTML = '';
+    LEVELS.forEach((lv, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'level-chip' + (idx === currentLevelIdx ? ' selected' : '');
+      const starStr = lv.stars <= 5 ? '★'.repeat(lv.stars) : `★×${lv.stars}`;
+      btn.innerHTML = `
+        <strong>第 ${idx + 1} 关</strong>
+        <small>${lv.shortName}</small>
+        <span class="stars">${starStr}</span>
+      `;
+      btn.addEventListener('click', () => {
+        sfx.unlock();
+        currentLevelIdx = idx;
+        renderLevelButtons();
+        loadLevel(idx, false);
+      });
+      levelSelect.appendChild(btn);
+    });
+  }
+
+  // === 生成可收集物（星星、爱心、充能电池） ===
+  function buildCollectibles(level) {
+    const items = [];
+    // 在星球正上方放一串闪亮星星，鼓励小朋友跳上安全星球！
+    level.planets.forEach((p, idx) => {
+      items.push({
+        type: idx % 2 === 0 ? 'battery' : 'heart',
+        x: p.x,
+        y: -(p.yOffset + p.r + 36),
+        r: 16,
+        collected: false,
+        phase: idx * 1.1,
+      });
+      items.push({
+        type: 'star',
+        x: p.x - 42,
+        y: -(p.yOffset + p.r + 22),
+        r: 13,
+        collected: false,
+        phase: idx * 0.7,
+      });
+      items.push({
+        type: 'star',
+        x: p.x + 42,
+        y: -(p.yOffset + p.r + 22),
+        r: 13,
+        collected: false,
+        phase: idx * 0.9,
+      });
+    });
+
+    // 赛道沿途星星
+    for (let x = 420; x < level.length - 360; x += 280) {
+      const nearPlanet = level.planets.some((p) => Math.abs(p.x - x) < 120);
+      if (nearPlanet) continue;
+      const nearObs = level.obstacles.find((o) => Math.abs(o.x - x) < 80);
+      let y = -48;
+      if (nearObs) {
+        if (nearObs.type === 'ufo' || nearObs.type === 'beam') {
+          y = -28; // 下蹲顺便吃到
+        } else {
+          y = -118; // 跳过障碍顺便吃到
+        }
+      }
+      const isSpecial = x % 1400 < 280;
+      items.push({
+        type: isSpecial ? 'heart' : 'star',
+        x,
+        y,
+        r: isSpecial ? 15 : 13,
+        collected: false,
+        phase: x * 0.01,
+      });
+    }
+    return items;
+  }
+
+  // === 载入关卡（每次重玩都随机生成全新障碍与安全星球！） ===
+  function loadLevel(idx, startPlaying = true) {
+    currentLevelIdx = Math.max(0, Math.min(LEVELS.length - 1, idx));
+    const level = LEVELS[currentLevelIdx];
+    generateLevelContent(level, currentLevelIdx);
+
+    elapsed = 0;
+    shakeTimer = 0;
+    shakePower = 0;
+    particles = [];
+    floatingTexts = [];
+    freezeBeams = [];
+    shieldBursts = [];
+
+    astro.x = 260;
+    astro.y = 0;
+    astro.vx = 0;
+    astro.vy = 0;
+    astro.facing = 1;
+    astro.ducking = false;
+    astro.jumpsUsed = 0;
+    astro.coyoteTimer = 0;
+    astro.hp = MAX_HP;
+    astro.stars = 0;
+    astro.hurtInvuln = 0;
+    astro.slowTimer = 0;
+    astro.freezeCd = 0;
+    astro.stealthCd = 0;
+    astro.stealthTimer = 0;
+    astro.onPlanet = null;
+    astro.planetSafeAnnounced = false;
+    astro.runPhase = 0;
+    astro.blasterGlow = 0;
+    astro.freezesSucceeded = 0;
+    astro.portalProgress = 0;
+
+    monster.x = -80;
+    monster.y = 0;
+    monster.vx = 0;
+    monster.waitTimer = level.waitTime || MONSTER_WAIT_TIME;
+    monster.blocksLeft = MONSTER_MAX_BLOCKS;
+    monster.frozenTimer = 0;
+    monster.blockAnimTimer = 0;
+    monster.pacingDir = 1;
+    monster.pacingPhase = 0;
+    monster.runPhase = 0;
+    monster.confused = false;
+    monster.blockedByPlanet = false;
+
+    collectibles = buildCollectibles(level);
+    cameraX = 0;
+
+    levelLabel.textContent = level.name;
+    updateHud();
+    updateSkillButtons();
+
+    if (startPlaying) {
+      state = 'playing';
+      startOverlay.classList.add('hidden');
+      endOverlay.classList.add('hidden');
+      addFloatingText(astro.x, -98, `🎲 第 ${currentLevelIdx + 1} 关随机星域已生成！`, '#67e8f9', 1.75);
+    } else {
+      state = 'menu';
+      startOverlay.classList.remove('hidden');
+      endOverlay.classList.add('hidden');
+    }
+  }
+
+  // === 粒子与飘字辅助 ===
+  function spawnParticles(x, y, count, color, speed = 160, size = 4, life = 0.55) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.35 + Math.random() * 0.85) * speed;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 35,
+        size: size * (0.6 + Math.random() * 0.8),
+        color,
+        life,
+        maxLife: life,
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color = '#ffffff', life = 1.25) {
+    floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      life,
+      maxLife: life,
+    });
+  }
+
+  function triggerShake(power = 7, duration = 0.22) {
+    shakePower = Math.max(shakePower, power);
+    shakeTimer = Math.max(shakeTimer, duration);
+  }
+
+  // === 技能 1：❄️ 冰冻光线 ===
+  function triggerFreeze() {
+    if (state !== 'playing') return;
+    if (astro.freezeCd > 0) return;
+
+    sfx.unlock();
+    astro.freezeCd = FREEZE_COOLDOWN;
+    astro.blasterGlow = 0.45;
+    sfx.freezeShoot();
+
+    const startX = astro.x + (monster.x < astro.x ? -24 : 24);
+    const startY = astro.y - (astro.ducking ? 26 : 44);
+    const targetX = monster.x;
+    const targetY = monster.y - 46;
+
+    // 如果怪兽还没出场，也给一次炫酷的冰冻光束反馈但不浪费怪兽护盾
+    if (monster.waitTimer > 0) {
+      freezeBeams.push({
+        x1: startX,
+        y1: startY,
+        x2: Math.max(astro.x - 240, monster.x),
+        y2: startY,
+        life: 0.32,
+        maxLife: 0.32,
+        blocked: false,
+      });
+      addFloatingText(astro.x, astro.y - 92, '❄️ 怪兽还没出来哦！', '#bae6fd', 1.1);
+      updateSkillButtons();
+      return;
+    }
+
+    // 检查怪兽是否还有每局最多 2 次的阻挡护盾！
+    if (monster.blocksLeft > 0 && monster.frozenTimer <= 0) {
+      monster.blocksLeft -= 1;
+      monster.blockAnimTimer = 0.72; // 举盾挡招时停顿一下，给玩家正反馈
+      sfx.monsterBlock();
+      triggerShake(6, 0.18);
+
+      freezeBeams.push({
+        x1: startX,
+        y1: startY,
+        x2: targetX + 34,
+        y2: targetY,
+        life: 0.36,
+        maxLife: 0.36,
+        blocked: true,
+      });
+
+      shieldBursts.push({
+        x: targetX + 26,
+        y: targetY,
+        life: 0.55,
+        maxLife: 0.55,
+        shattered: monster.blocksLeft === 0,
+      });
+
+      spawnParticles(targetX + 28, targetY, 20, '#c084fc', 210, 5, 0.55);
+      spawnParticles(targetX + 28, targetY, 12, '#67e8f9', 180, 4, 0.45);
+
+      if (monster.blocksLeft > 0) {
+        addFloatingText(
+          monster.x,
+          monster.y - 118,
+          `🛡️ 怪兽阻挡成功！（剩 ${monster.blocksLeft} 次）`,
+          '#e879f9',
+          1.6
+        );
+      } else {
+        addFloatingText(
+          monster.x,
+          monster.y - 118,
+          '🛡️ 第 2 次阻挡！怪兽护盾用完啦！',
+          '#fde047',
+          1.85
+        );
+      }
+    } else {
+      // 怪兽 2 次阻挡已用完（或正在被冻住续冻）→ 直接冻成大冰块！
+      monster.frozenTimer = FREEZE_DURATION;
+      astro.freezesSucceeded += 1;
+      sfx.freezeHit();
+      triggerShake(5, 0.16);
+
+      freezeBeams.push({
+        x1: startX,
+        y1: startY,
+        x2: targetX,
+        y2: targetY,
+        life: 0.4,
+        maxLife: 0.4,
+        blocked: false,
+      });
+
+      spawnParticles(targetX, targetY, 28, '#67e8f9', 200, 5.5, 0.65);
+      spawnParticles(targetX, targetY, 14, '#ffffff', 140, 4, 0.5);
+      addFloatingText(monster.x, monster.y - 118, '🧊 怪兽被冻住啦！快跑！', '#67e8f9', 1.65);
+    }
+
+    updateHud();
+    updateSkillButtons();
+  }
+
+  // === 技能 2：👻 隐身斗篷 ===
+  function triggerStealth() {
+    if (state !== 'playing') return;
+    if (astro.stealthCd > 0 || astro.stealthTimer > 0) return;
+
+    sfx.unlock();
+    astro.stealthTimer = STEALTH_DURATION;
+    astro.stealthCd = STEALTH_COOLDOWN;
+    sfx.stealthOn();
+    spawnParticles(astro.x, astro.y - 42, 22, '#d8b4fe', 170, 4.5, 0.55);
+    addFloatingText(astro.x, astro.y - 96, '👻 隐身启动！怪兽看不到你啦！', '#e9d5ff', 1.5);
+    updateSkillButtons();
+  }
+
+  // === 跳跃（支持喷气二段跳，方便跳上安全星球！） ===
+  function executeJump() {
+    if (state !== 'playing') return false;
+    const grounded = astro.y >= -0.5 || astro.onPlanet !== null || astro.coyoteTimer > 0;
+    if (grounded) {
+      astro.vy = JUMP_VELOCITY;
+      astro.jumpsUsed = 1;
+      astro.coyoteTimer = 0;
+      astro.onPlanet = null;
+      astro.planetSafeAnnounced = false;
+      astro.ducking = false;
+      sfx.jump(false);
+      spawnParticles(astro.x - 10, astro.y - 4, 8, '#38bdf8', 110, 4, 0.35);
+      return true;
+    }
+    if (astro.jumpsUsed < 2) {
+      astro.vy = DOUBLE_JUMP_VELOCITY;
+      astro.jumpsUsed = 2;
+      astro.ducking = false;
+      sfx.jump(true);
+      spawnParticles(astro.x - 8, astro.y - 8, 14, '#fbbf24', 150, 4.5, 0.42);
+      spawnParticles(astro.x - 8, astro.y - 8, 8, '#38bdf8', 130, 3.5, 0.35);
+      return true;
+    }
+    return false;
+  }
+
+  function requestJump() {
+    sfx.unlock();
+    input.jumpBuffer = JUMP_BUFFER_TIME;
+    if (executeJump()) {
+      input.jumpBuffer = 0;
+    }
+  }
+
+  // === 受伤处理 ===
+  function damageAstro(amount, reasonText) {
+    if (astro.hurtInvuln > 0) return;
+    astro.hp = Math.max(0, astro.hp - amount);
+    astro.hurtInvuln = 1.05;
+    sfx.hit();
+    triggerShake(8, 0.25);
+    spawnParticles(astro.x, astro.y - 40, 18, '#fb7185', 180, 4.5, 0.5);
+    addFloatingText(astro.x, astro.y - 92, reasonText || `💥 -${amount}`, '#fda4af', 1.25);
+
+    hpPill.classList.remove('hurt');
+    void hpPill.offsetWidth;
+    hpPill.classList.add('hurt');
+
+    if (astro.hp <= 0) {
+      finishGame(false, '宇航服能量耗尽啦！小心躲开陨石和激光哦，再试一次吧！');
+    }
+    updateHud();
+  }
+
+  // === 结束关卡 ===
+  function finishGame(won, message) {
+    state = won ? 'win' : 'lose';
+    endOverlay.classList.remove('hidden');
+
+    if (won) {
+      sfx.portalWin();
+      const isLast = currentLevelIdx === LEVELS.length - 1;
+      endEmoji.textContent = isLast ? '🌍🎉' : '🌀✨';
+      endTitle.textContent = isLast ? '成功逃离宇宙，回到地球啦！' : '穿越星际传送门成功！';
+      endDesc.textContent =
+        message ||
+        (isLast
+          ? `太厉害了！你带着冰冻光线、隐身技能和星球安全区智慧，通关了全部 ${LEVELS.length} 个随机宇宙星域！`
+          : '小宇航员顺利甩开宇宙怪兽，进入下一个更难的随机星域！');
+      nextBtn.style.display = isLast ? 'none' : 'inline-block';
+      nextBtn.textContent = '下一星域 ▶';
+    } else {
+      sfx.lose();
+      endEmoji.textContent = '👾💦';
+      endTitle.textContent = '差一点就逃出去啦！';
+      endDesc.textContent =
+        message || '被宇宙怪兽抓到啦！试试跳上 🪐 安全星球、开 👻 隐身，或破掉怪兽 2 次护盾再冻住它！';
+      nextBtn.style.display = 'none';
+    }
+
+    endStars.textContent = `⭐ ${astro.stars}`;
+    endTime.textContent = `${elapsed.toFixed(1)}s`;
+    endFreezes.textContent = `${astro.freezesSucceeded} 次`;
+  }
+
+  // === HUD & 技能按钮更新 ===
+  function updateHud() {
+    const level = LEVELS[currentLevelIdx];
+    const hpRatio = Math.max(0, astro.hp) / MAX_HP;
+    hpFill.style.width = `${hpRatio * 100}%`;
+    hpFill.classList.toggle('mid', hpRatio <= 0.55 && hpRatio > 0.25);
+    hpFill.classList.toggle('low', hpRatio <= 0.25);
+    hpPill.classList.toggle('low', hpRatio <= 0.25);
+    hpText.textContent = Math.ceil(astro.hp);
+    starCountEl.textContent = astro.stars;
+
+    // 进度条
+    const astroPct = Math.max(0, Math.min(100, (astro.x / level.length) * 100));
+    const monsterPct = Math.max(0, Math.min(100, (monster.x / level.length) * 100));
+    progressFill.style.width = `${astroPct}%`;
+    astroMarker.style.left = `${astroPct}%`;
+    monsterMarker.style.left = `${monsterPct}%`;
+
+    // 怪兽护盾（每局 2 次）
+    const activeShields = '🛡️'.repeat(monster.blocksLeft);
+    const brokenShields = '✖️'.repeat(MONSTER_MAX_BLOCKS - monster.blocksLeft);
+    shieldIcons.textContent = activeShields + brokenShields;
+    shieldPill.classList.toggle('depleted', monster.blocksLeft === 0);
+
+    // 怪兽状态标签
+    monsterStatus.classList.remove('chasing', 'frozen', 'confused');
+    if (monster.waitTimer > 0) {
+      monsterStatus.textContent = `怪兽苏醒 ${monster.waitTimer.toFixed(1)}s`;
+    } else if (monster.frozenTimer > 0) {
+      monsterStatus.textContent = `🧊 已冰冻 ${monster.frozenTimer.toFixed(1)}s`;
+      monsterStatus.classList.add('frozen');
+    } else if (astro.onPlanet) {
+      monsterStatus.textContent = '🪐 星球安全区！';
+      monsterStatus.classList.add('confused');
+    } else if (astro.stealthTimer > 0) {
+      monsterStatus.textContent = '❓ 怪兽丢失目标';
+      monsterStatus.classList.add('confused');
+    } else {
+      const distMeters = Math.max(0, Math.round((astro.x - monster.x) / 42));
+      monsterStatus.textContent = `👾 追击中 · ${distMeters}m`;
+      monsterStatus.classList.add('chasing');
+    }
+  }
+
+  function updateSkillButtons() {
+    // 冰冻按钮
+    if (astro.freezeCd > 0) {
+      btnFreeze.classList.remove('ready');
+      btnFreeze.classList.add('cooldown');
+      freezeText.textContent = `${astro.freezeCd.toFixed(1)}s`;
+      freezeSub.textContent = '充能中';
+    } else {
+      btnFreeze.classList.remove('cooldown');
+      btnFreeze.classList.add('ready');
+      freezeText.textContent = '冰冻';
+      freezeSub.textContent = monster.blocksLeft > 0 ? `E / 破盾(${monster.blocksLeft})` : 'E / 冻怪兽';
+    }
+
+    // 隐身按钮
+    btnStealth.classList.remove('ready', 'cooldown', 'active-skill');
+    if (astro.stealthTimer > 0) {
+      btnStealth.classList.add('active-skill');
+      stealthText.textContent = `隐身 ${astro.stealthTimer.toFixed(1)}s`;
+      stealthSub.textContent = '怪兽看不到';
+    } else if (astro.stealthCd > 0) {
+      btnStealth.classList.add('cooldown');
+      stealthText.textContent = `${astro.stealthCd.toFixed(1)}s`;
+      stealthSub.textContent = '充能中';
+    } else {
+      btnStealth.classList.add('ready');
+      stealthText.textContent = '隐身';
+      stealthSub.textContent = 'F / 躲追击';
+    }
+  }
+
+  // === 主物理与逻辑更新 ===
+  function update(dt) {
+    worldTime += dt;
+    const level = LEVELS[currentLevelIdx];
+
+    // 流星背景
+    shootingStarTimer -= dt;
+    if (shootingStarTimer <= 0) {
+      shootingStarTimer = 1.8 + Math.random() * 2.8;
+      shootingStars.push({
+        x: Math.random() * stageW * 0.9 + stageW * 0.15,
+        y: Math.random() * stageH * 0.35 + 15,
+        vx: -460 - Math.random() * 220,
+        vy: 140 + Math.random() * 110,
+        life: 0.65,
+        maxLife: 0.65,
+      });
+    }
+    shootingStars.forEach((s) => {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+    });
+    shootingStars = shootingStars.filter((s) => s.life > 0);
+
+    // 粒子、飘字、射线更新
+    particles.forEach((p) => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 320 * dt;
+      p.life -= dt;
+    });
+    particles = particles.filter((p) => p.life > 0);
+
+    floatingTexts.forEach((t) => {
+      t.y -= 40 * dt;
+      t.life -= dt;
+    });
+    floatingTexts = floatingTexts.filter((t) => t.life > 0);
+
+    freezeBeams.forEach((b) => {
+      b.life -= dt;
+    });
+    freezeBeams = freezeBeams.filter((b) => b.life > 0);
+
+    shieldBursts.forEach((s) => {
+      s.life -= dt;
+    });
+    shieldBursts = shieldBursts.filter((s) => s.life > 0);
+
+    if (shakeTimer > 0) {
+      shakeTimer = Math.max(0, shakeTimer - dt);
+    }
+
+    // 进入传送门吸入动画
+    if (state === 'enteringPortal') {
+      astro.portalProgress += dt * 1.6;
+      const targetX = level.length + 28;
+      const targetY = -78;
+      astro.x += (targetX - astro.x) * Math.min(1, dt * 7);
+      astro.y += (targetY - astro.y) * Math.min(1, dt * 7);
+      if (Math.random() < 0.7) {
+        spawnParticles(astro.x, astro.y, 3, level.portalColor, 140, 4, 0.45);
+      }
+      if (astro.portalProgress >= 1) {
+        finishGame(true);
+      }
+      return;
+    }
+
+    if (state !== 'playing') return;
+
+    elapsed += dt;
+    if (astro.hurtInvuln > 0) astro.hurtInvuln = Math.max(0, astro.hurtInvuln - dt);
+    if (astro.slowTimer > 0) astro.slowTimer = Math.max(0, astro.slowTimer - dt);
+    if (astro.freezeCd > 0) astro.freezeCd = Math.max(0, astro.freezeCd - dt);
+    if (astro.stealthCd > 0) astro.stealthCd = Math.max(0, astro.stealthCd - dt);
+    if (astro.stealthTimer > 0) astro.stealthTimer = Math.max(0, astro.stealthTimer - dt);
+    if (astro.blasterGlow > 0) astro.blasterGlow = Math.max(0, astro.blasterGlow - dt);
+
+    // 水平移动
+    const speedFactor = astro.slowTimer > 0 ? 0.58 : 1;
+    let moveDir = 0;
+    if (input.backward) {
+      moveDir = -1;
+    } else if (input.forward || input.autoRun) {
+      moveDir = 1;
+    }
+
+    const targetVx = moveDir * ASTRO_SPEED * speedFactor;
+    astro.vx += (targetVx - astro.vx) * Math.min(1, dt * 14);
+    if (Math.abs(moveDir) > 0) {
+      astro.facing = moveDir;
+      astro.runPhase += dt * 11 * speedFactor;
+    }
+
+    // 下蹲（仅在地面或星球上有效）
+    const onSurface = astro.y >= -0.5 || astro.onPlanet !== null;
+    astro.ducking = input.duck && onSurface;
+
+    const prevY = astro.y;
+    astro.x = Math.max(60, Math.min(level.length + 40, astro.x + astro.vx * dt));
+
+    // 安全星球站立与落脚判定
+    if (astro.onPlanet) {
+      const p = astro.onPlanet;
+      const bob = Math.sin(worldTime * 2.2 + p.x * 0.01) * 5;
+      const surfaceY = -(p.yOffset + p.r * 0.86) + bob;
+      const standHalfWidth = p.r * 0.96;
+      if (Math.abs(astro.x - p.x) <= standHalfWidth) {
+        astro.y = surfaceY;
+        astro.vy = 0;
+        astro.jumpsUsed = 0;
+        astro.coyoteTimer = COYOTE_TIME;
+      } else {
+        // 走出星球边缘，开始下落
+        astro.onPlanet = null;
+        astro.planetSafeAnnounced = false;
+      }
+    } else {
+      // 重力下落
+      astro.vy += GRAVITY * dt;
+      astro.y += astro.vy * dt;
+
+      // 检测是否从上方落到安全星球顶部
+      if (astro.vy >= 0) {
+        for (const p of level.planets) {
+          const bob = Math.sin(worldTime * 2.2 + p.x * 0.01) * 5;
+          const surfaceY = -(p.yOffset + p.r * 0.86) + bob;
+          const standHalfWidth = p.r * 0.96;
+          if (
+            Math.abs(astro.x - p.x) <= standHalfWidth &&
+            prevY <= surfaceY + 18 &&
+            astro.y >= surfaceY - 4
+          ) {
+            astro.y = surfaceY;
+            astro.vy = 0;
+            astro.jumpsUsed = 0;
+            astro.coyoteTimer = COYOTE_TIME;
+            astro.onPlanet = p;
+            if (!astro.planetSafeAnnounced) {
+              astro.planetSafeAnnounced = true;
+              sfx.planetSafe();
+              spawnParticles(astro.x, astro.y, 16, '#fde047', 130, 4, 0.45);
+              addFloatingText(p.x, surfaceY - 82, '🪐 星球安全区！怪兽不会抓你！', '#fde047', 1.55);
+            }
+            break;
+          }
+        }
+      }
+
+      // 落地
+      if (!astro.onPlanet) {
+        if (astro.y >= 0) {
+          astro.y = 0;
+          astro.vy = 0;
+          astro.jumpsUsed = 0;
+          astro.coyoteTimer = COYOTE_TIME;
+        } else {
+          astro.coyoteTimer = Math.max(0, astro.coyoteTimer - dt);
+        }
+      }
+    }
+
+    // 跳跃缓冲
+    if (input.jumpBuffer > 0) {
+      input.jumpBuffer = Math.max(0, input.jumpBuffer - dt);
+      if (executeJump()) {
+        input.jumpBuffer = 0;
+      }
+    }
+
+    // === 宇宙怪兽 AI ===
+    monster.confused = false;
+    monster.blockedByPlanet = false;
+
+    if (monster.waitTimer > 0) {
+      monster.waitTimer = Math.max(0, monster.waitTimer - dt);
+      monster.x = -70 + (1 - monster.waitTimer / MONSTER_WAIT_TIME) * 75;
+      if (monster.waitTimer === 0) {
+        addFloatingText(astro.x, astro.y - 105, '👾 宇宙怪兽开始追击啦！', '#fda4af', 1.4);
+      }
+    } else if (monster.frozenTimer > 0) {
+      // 🧊 被冻住完全不能动！
+      monster.frozenTimer = Math.max(0, monster.frozenTimer - dt);
+      monster.vx = 0;
+      if (monster.frozenTimer === 0) {
+        spawnParticles(monster.x, -46, 18, '#bae6fd', 170, 5, 0.5);
+        addFloatingText(monster.x, -110, '💥 怪兽破冰解冻了！', '#fca5a5', 1.25);
+      }
+    } else if (monster.blockAnimTimer > 0) {
+      // 🛡️ 举盾阻挡冰冻攻击时的短暂硬直
+      monster.blockAnimTimer = Math.max(0, monster.blockAnimTimer - dt);
+      monster.vx *= 0.85;
+    } else if (astro.onPlanet) {
+      // 🪐 核心规则：宇航员跳到星球上，怪兽就不会来抓他！
+      monster.blockedByPlanet = true;
+      const safeDist = astro.onPlanet.r + 120;
+      const distToPlanet = monster.x - astro.onPlanet.x;
+      if (Math.abs(distToPlanet) < safeDist) {
+        // 如果太靠近安全星球，怪兽会被星球保护场逼退到安全距离之外！
+        const pushDir = distToPlanet <= 0 ? -1 : 1;
+        monster.vx = pushDir * 190;
+        monster.x += monster.vx * dt;
+      } else {
+        // 在安全区外左右徘徊，绝不靠近抓宇航员
+        monster.pacingPhase += dt * 2.2;
+        monster.vx = Math.sin(monster.pacingPhase) * 45;
+        monster.x += monster.vx * dt;
+      }
+      monster.runPhase += dt * 4;
+    } else if (astro.stealthTimer > 0) {
+      // 👻 宇航员隐身中：怪兽看不到目标，疑惑缓慢徘徊
+      monster.confused = true;
+      monster.pacingPhase += dt * 2.8;
+      monster.vx = Math.sin(monster.pacingPhase) * 65;
+      monster.x = Math.max(-40, monster.x + monster.vx * dt);
+      monster.runPhase += dt * 4.5;
+    } else {
+      // 正常追击宇航员
+      const dx = astro.x - monster.x;
+      const dir = dx >= 0 ? 1 : -1;
+      // 稍微保持刺激感，但始终比宇航员慢，确保公平好玩
+      const boost = Math.abs(dx) > 680 ? 1.18 : 1.0;
+      monster.vx = dir * level.monsterSpeed * boost;
+      monster.x += monster.vx * dt;
+      monster.runPhase += dt * 8.5;
+    }
+
+    // === 碰撞检测：收集物 ===
+    const astroCenterY = astro.y - (astro.ducking ? 24 : 40);
+    for (const item of collectibles) {
+      if (item.collected) continue;
+      const dx = astro.x - item.x;
+      const dy = astroCenterY - item.y;
+      if (dx * dx + dy * dy < (item.r + 28) * (item.r + 28)) {
+        item.collected = true;
+        if (item.type === 'star') {
+          astro.stars += 1;
+          sfx.star();
+          spawnParticles(item.x, item.y, 10, '#fde047', 120, 3.8, 0.4);
+        } else if (item.type === 'heart') {
+          astro.hp = Math.min(MAX_HP, astro.hp + 25);
+          sfx.heal();
+          spawnParticles(item.x, item.y, 14, '#f472b6', 140, 4.5, 0.5);
+          addFloatingText(item.x, item.y - 24, '💖 +25 能量', '#f9a8d4', 1.1);
+        } else if (item.type === 'battery') {
+          astro.freezeCd = Math.max(0, astro.freezeCd - 2.6);
+          astro.stealthCd = Math.max(0, astro.stealthCd - 2.6);
+          sfx.battery();
+          spawnParticles(item.x, item.y, 14, '#38bdf8', 150, 4.5, 0.5);
+          addFloatingText(item.x, item.y - 24, '⚡ 技能快速充能！', '#67e8f9', 1.2);
+        }
+      }
+    }
+
+    // === 动态障碍物移动 + 碰撞检测 ===
+    const aLeft = astro.x - 16;
+    const aRight = astro.x + 16;
+    const aTop = astro.y - (astro.ducking ? 42 : 74);
+    const aBottom = astro.y - 4;
+    const dmg = level.damageBase || 20;
+
+    for (const obs of level.obstacles) {
+      // 动态障碍更新：火球流星迎面飞来、巡逻飞碟左右摇摆或冲刺
+      if (obs.type === 'comet') {
+        if (!obs.activated && obs.x - astro.x < 780) {
+          obs.activated = true;
+        }
+        if (obs.activated) {
+          obs.x -= obs.speedX * dt;
+        }
+      } else if (obs.type === 'ufo') {
+        if (obs.swoopSpeed && obs.x - astro.x < 760) {
+          obs.x -= obs.swoopSpeed * dt;
+        } else if (obs.patrolAmp) {
+          obs.x = obs.baseX + Math.sin(worldTime * obs.patrolSpd + obs.patrolPhase) * obs.patrolAmp;
+        }
+      }
+
+      let oLeft = obs.x - obs.w * 0.42;
+      let oRight = obs.x + obs.w * 0.42;
+      let oTop = 0;
+      let oBottom = 0;
+
+      if (obs.type === 'meteor' || obs.type === 'laserLow' || obs.type === 'laserTall' || obs.type === 'comet') {
+        oTop = -obs.h + 6;
+        oBottom = 0;
+      } else if (obs.type === 'blackhole') {
+        oTop = -18;
+        oBottom = 0;
+      } else if (obs.type === 'ufo' || obs.type === 'beam') {
+        const hover = obs.type === 'ufo' ? Math.sin(worldTime * 3 + obs.x) * 5 : 0;
+        oBottom = -obs.bottomY + hover;
+        oTop = oBottom - 44;
+      }
+
+      const overlap = aRight > oLeft && aLeft < oRight && aBottom > oTop && aTop < oBottom;
+      if (overlap) {
+        if (obs.type === 'blackhole') {
+          astro.slowTimer = 1.35;
+          damageAstro(Math.max(14, dmg - 4), `🌀 踩到引力黑洞！减速 -${Math.max(14, dmg - 4)}`);
+        } else if (obs.type === 'comet') {
+          damageAstro(dmg + 5, `🔥 被火球流星撞到！-${dmg + 5}`);
+        } else if (obs.type === 'laserTall') {
+          damageAstro(dmg + 4, `⚡ 高能激光柱！用二段跳 -${dmg + 4}`);
+        } else if (obs.type === 'ufo') {
+          damageAstro(dmg, `🛸 撞到巡逻飞碟！-${dmg}`);
+        } else if (obs.type === 'beam') {
+          damageAstro(dmg, `⚡ 碰到高空激光！记得下蹲 -${dmg}`);
+        } else {
+          damageAstro(dmg, `☄️ 撞到太空障碍！-${dmg}`);
+        }
+      }
+    }
+
+    // === 碰撞检测：怪兽抓捕 ===
+    const canMonsterCatch =
+      monster.waitTimer <= 0 &&
+      monster.frozenTimer <= 0 &&
+      monster.blockAnimTimer <= 0 &&
+      astro.stealthTimer <= 0 &&
+      astro.onPlanet === null;
+
+    if (canMonsterCatch) {
+      const distX = Math.abs(astro.x - monster.x);
+      const distY = Math.abs(astro.y - monster.y);
+      if (distX < 40 && distY < 66) {
+        finishGame(
+          false,
+          '哎呀，被宇宙怪兽追上啦！记得用 🪐 安全星球躲避、👻 隐身甩开，或连发 ❄️ 冰冻破完它 2 次护盾！'
+        );
+        return;
+      }
+    }
+
+    // === 终点检测：冲进星际传送门 🌀 ===
+    if (astro.x >= level.length - 18) {
+      state = 'enteringPortal';
+      astro.portalProgress = 0;
+      astro.onPlanet = null;
+      spawnParticles(level.length + 20, -76, 36, level.portalColor, 240, 5.5, 0.75);
+      addFloatingText(level.length, -145, '🌀 冲进传送门啦！', '#67e8f9', 1.4);
+    }
+
+    // 摄像机平滑跟随
+    const targetCamX = Math.max(0, Math.min(level.length - stageW * 0.52, astro.x - stageW * 0.36));
+    cameraX += (targetCamX - cameraX) * Math.min(1, dt * 8);
+
+    updateHud();
+    updateSkillButtons();
+  }
+
+  // === 绘制辅助 ===
+  function drawStarShape(x, y, spikes, outerR, innerR) {
+    ctx.beginPath();
+    let rot = (Math.PI / 2) * 3;
+    const step = Math.PI / spikes;
+    ctx.moveTo(x, y - outerR);
+    for (let i = 0; i < spikes; i++) {
+      ctx.lineTo(x + Math.cos(rot) * outerR, y + Math.sin(rot) * outerR);
+      rot += step;
+      ctx.lineTo(x + Math.cos(rot) * innerR, y + Math.sin(rot) * innerR);
+      rot += step;
+    }
+    ctx.closePath();
+  }
+
+  function drawBackground(level) {
+    // 宇宙渐变夜空
+    const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+    sky.addColorStop(0, level.skyTop);
+    sky.addColorStop(0.55, level.skyMid);
+    sky.addColorStop(1, level.skyBottom);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, stageW, stageH);
+
+    // 柔和星云团
+    const nebX1 = ((stageW * 0.25 - cameraX * 0.05) % (stageW + 420) + (stageW + 420)) % (stageW + 420) - 210;
+    const nebG1 = ctx.createRadialGradient(nebX1, stageH * 0.28, 20, nebX1, stageH * 0.28, 240);
+    nebG1.addColorStop(0, level.nebulaA);
+    nebG1.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = nebG1;
+    ctx.fillRect(0, 0, stageW, groundY);
+
+    const nebX2 = ((stageW * 0.78 - cameraX * 0.08) % (stageW + 460) + (stageW + 460)) % (stageW + 460) - 230;
+    const nebG2 = ctx.createRadialGradient(nebX2, stageH * 0.22, 16, nebX2, stageH * 0.22, 260);
+    nebG2.addColorStop(0, level.nebulaB);
+    nebG2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = nebG2;
+    ctx.fillRect(0, 0, stageW, groundY);
+
+    // 闪烁星星
+    for (const s of bgStars) {
+      const sx = ((s.x - cameraX * s.parallax) % (stageW + 80) + (stageW + 80)) % (stageW + 80) - 40;
+      const sy = (s.y % Math.max(120, groundY - 40));
+      const alpha = 0.45 + 0.55 * Math.sin(worldTime * 2.6 + s.twinkleOffset);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 远景流星
+    for (const st of shootingStars) {
+      const alpha = st.life / st.maxLife;
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.9;
+      const grad = ctx.createLinearGradient(st.x, st.y, st.x - st.vx * 0.14, st.y - st.vy * 0.14);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(1, 'rgba(103, 232, 249, 0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(st.x, st.y);
+      ctx.lineTo(st.x - st.vx * 0.14, st.y - st.vy * 0.14);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 远景太空山脉剪影
+    ctx.fillStyle = 'rgba(15, 23, 58, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    for (let x = 0; x <= stageW + 60; x += 60) {
+      const wx = x + cameraX * 0.16;
+      const h = 36 + Math.sin(wx * 0.008) * 24 + Math.cos(wx * 0.019) * 14;
+      ctx.lineTo(x, groundY - h);
+    }
+    ctx.lineTo(stageW, groundY);
+    ctx.closePath();
+    ctx.fill();
+
+    // 太空星轨地面
+    const groundGrad = ctx.createLinearGradient(0, groundY, 0, stageH);
+    groundGrad.addColorStop(0, level.groundTop);
+    groundGrad.addColorStop(1, level.groundBottom);
+    ctx.fillStyle = groundGrad;
+    ctx.fillRect(0, groundY, stageW, stageH - groundY);
+
+    // 地面霓虹能量轨
+    ctx.fillStyle = level.railColor;
+    ctx.globalAlpha = 0.85;
+    ctx.fillRect(0, groundY, stageW, 4);
+    ctx.globalAlpha = 0.25;
+    ctx.fillRect(0, groundY + 4, stageW, 8);
+    ctx.globalAlpha = 1;
+
+    // 地面陨石坑与刻度灯
+    const startTile = Math.floor(cameraX / 120) * 120;
+    for (let wx = startTile; wx < cameraX + stageW + 140; wx += 120) {
+      const sx = wx - cameraX;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.fillRect(sx, groundY + 14, 44, 4);
+      ctx.fillStyle = 'rgba(10, 14, 38, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(sx + 68, groundY + 42, 22, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // === 绘制安全星球 🪐（宇航员跳上去怪兽就不来抓！） ===
+  function drawSafePlanets(level) {
+    for (const p of level.planets) {
+      const sx = p.x - cameraX;
+      if (sx < -160 || sx > stageW + 160) continue;
+
+      const bob = Math.sin(worldTime * 2.2 + p.x * 0.01) * 5;
+      const sy = groundY - p.yOffset + bob;
+      const isActive = astro.onPlanet === p;
+
+      ctx.save();
+
+      // 安全区保护光圈（站上去后更明亮！）
+      const auraR = p.r + (isActive ? 26 + Math.sin(worldTime * 8) * 4 : 15 + Math.sin(worldTime * 3) * 2);
+      const aura = ctx.createRadialGradient(sx, sy, p.r * 0.65, sx, sy, auraR);
+      if (isActive) {
+        aura.addColorStop(0, 'rgba(253, 224, 71, 0.48)');
+        aura.addColorStop(0.65, 'rgba(56, 189, 248, 0.26)');
+        aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      } else {
+        aura.addColorStop(0, 'rgba(103, 232, 249, 0.26)');
+        aura.addColorStop(1, 'rgba(103, 232, 249, 0)');
+      }
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(sx, sy, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 虚线保护罩环
+      ctx.strokeStyle = isActive ? 'rgba(253, 224, 71, 0.85)' : 'rgba(125, 211, 252, 0.45)';
+      ctx.lineWidth = isActive ? 2.8 : 1.6;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      ctx.arc(sx, sy, p.r + 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 行星后半光环
+      if (p.ring) {
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(-0.18);
+        ctx.strokeStyle = p.ringColor || '#fde047';
+        ctx.lineWidth = 7;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, p.r * 1.55, p.r * 0.34, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 星球本体
+      const sphereGrad = ctx.createRadialGradient(
+        sx - p.r * 0.3,
+        sy - p.r * 0.35,
+        p.r * 0.12,
+        sx,
+        sy,
+        p.r
+      );
+      sphereGrad.addColorStop(0, p.colorA);
+      sphereGrad.addColorStop(1, p.colorB);
+      ctx.fillStyle = sphereGrad;
+      ctx.beginPath();
+      ctx.arc(sx, sy, p.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 星球花纹与陨石坑
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(sx - p.r * 0.26, sy - p.r * 0.14, p.r * 0.22, p.r * 0.12, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sx + p.r * 0.28, sy + p.r * 0.22, p.r * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 顶部落脚高光弧（直观提示可跳上去站稳）
+      ctx.strokeStyle = isActive ? '#fef08a' : 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, p.r - 2, -Math.PI * 0.78, -Math.PI * 0.22);
+      ctx.stroke();
+
+      // 行星前半光环
+      if (p.ring) {
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(-0.18);
+        ctx.strokeStyle = p.ringColor || '#fde047';
+        ctx.lineWidth = 7;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, p.r * 1.55, p.r * 0.34, 0, 0, Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 星球安全区标签
+      ctx.font = 'bold 12px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isActive ? '#fef08a' : '#e0f2fe';
+      ctx.fillText(isActive ? '🛡️ 安全区保护中' : '🪐 安全星球', sx, sy + p.r + 26);
+
+      ctx.restore();
+    }
+  }
+
+  // === 绘制障碍物 ===
+  function drawObstacles(level) {
+    for (const obs of level.obstacles) {
+      const sx = obs.x - cameraX;
+      if (sx < -160 || sx > stageW + 160) continue;
+
+      ctx.save();
+      if (obs.type === 'meteor') {
+        // 炽热太空陨石堆
+        const r = obs.w * 0.52;
+        const cy = groundY - obs.h * 0.52;
+        const grad = ctx.createRadialGradient(sx - 8, cy - 10, 4, sx, cy, r);
+        grad.addColorStop(0, '#fdba74');
+        grad.addColorStop(0.55, '#c2410c');
+        grad.addColorStop(1, '#431407');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(sx - r, groundY);
+        ctx.lineTo(sx - r * 0.85, cy - r * 0.45);
+        ctx.lineTo(sx - r * 0.2, cy - r * 0.92);
+        ctx.lineTo(sx + r * 0.55, cy - r * 0.65);
+        ctx.lineTo(sx + r, cy + r * 0.15);
+        ctx.lineTo(sx + r * 0.82, groundY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (obs.type === 'laserLow' || obs.type === 'laserTall') {
+        // 地面激光能量桩（laserTall 为双倍高能脉冲柱，需二段跳！）
+        const isTall = obs.type === 'laserTall';
+        const topY = groundY - obs.h;
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(sx - 20, groundY - 14, 40, 14);
+        const pulse = 0.72 + 0.28 * Math.sin(worldTime * (isTall ? 16 : 12));
+        ctx.fillStyle = isTall ? `rgba(217, 70, 239, ${pulse})` : `rgba(244, 63, 94, ${pulse})`;
+        ctx.shadowColor = isTall ? '#e879f9' : '#fb7185';
+        ctx.shadowBlur = isTall ? 18 : 14;
+        ctx.fillRect(sx - (isTall ? 9 : 7), topY, isTall ? 18 : 14, obs.h - 12);
+        ctx.fillStyle = '#fff1f2';
+        ctx.fillRect(sx - 3, topY + 2, 6, obs.h - 16);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = isTall ? '#f0abfc' : '#fb7185';
+        ctx.beginPath();
+        ctx.arc(sx, topY, isTall ? 11 : 9, 0, Math.PI * 2);
+        ctx.fill();
+        if (isTall) {
+          ctx.font = 'bold 11px "PingFang SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#f5d0fe';
+          ctx.fillText('🚀 二段跳', sx, topY - 16);
+        }
+      } else if (obs.type === 'comet') {
+        // 贴地呼啸火球流星（动态向宇航员冲来！）
+        const cy = groundY - 26;
+        // 灼热烈焰尾迹（朝右侧拖尾）
+        const tailGrad = ctx.createLinearGradient(sx - 18, cy, sx + 88, cy);
+        tailGrad.addColorStop(0, 'rgba(253, 224, 71, 0.95)');
+        tailGrad.addColorStop(0.45, 'rgba(249, 115, 22, 0.75)');
+        tailGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = tailGrad;
+        ctx.beginPath();
+        ctx.moveTo(sx - 12, cy - 18);
+        ctx.lineTo(sx + 88 + Math.sin(worldTime * 24) * 8, cy);
+        ctx.lineTo(sx - 12, cy + 18);
+        ctx.closePath();
+        ctx.fill();
+        // 火球内核
+        const core = ctx.createRadialGradient(sx - 5, cy - 5, 3, sx, cy, 24);
+        core.addColorStop(0, '#ffffff');
+        core.addColorStop(0.4, '#fde047');
+        core.addColorStop(0.8, '#f97316');
+        core.addColorStop(1, '#dc2626');
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(sx, cy, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = 'bold 11px "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('🔥 飞来火球', sx, cy - 28);
+      } else if (obs.type === 'blackhole') {
+        // 地面微型引力黑洞
+        const cy = groundY - 6;
+        const grad = ctx.createRadialGradient(sx, cy, 4, sx, cy, obs.w * 0.55);
+        grad.addColorStop(0, '#020617');
+        grad.addColorStop(0.55, '#581c87');
+        grad.addColorStop(0.85, '#c084fc');
+        grad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(sx, cy, obs.w * 0.55, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(sx, cy, obs.w * 0.36, 9, worldTime * 3, 0, Math.PI * 1.5);
+        ctx.stroke();
+      } else if (obs.type === 'ufo') {
+        // 悬浮巡逻小飞碟（需下蹲躲避）
+        const hover = Math.sin(worldTime * 3 + obs.x) * 5;
+        const cy = groundY - obs.bottomY - 22 + hover;
+        // 底部扫描光束提示
+        ctx.fillStyle = 'rgba(251, 113, 133, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(sx - 22, cy + 12);
+        ctx.lineTo(sx + 22, cy + 12);
+        ctx.lineTo(sx + 38, groundY);
+        ctx.lineTo(sx - 38, groundY);
+        ctx.closePath();
+        ctx.fill();
+
+        // 玻璃罩
+        ctx.fillStyle = '#67e8f9';
+        ctx.beginPath();
+        ctx.arc(sx, cy - 6, 20, Math.PI, 0);
+        ctx.fill();
+        // 飞碟机身
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.ellipse(sx, cy, obs.w * 0.48, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        // 警示灯
+        for (let i = -2; i <= 2; i++) {
+          ctx.fillStyle = (Math.floor(worldTime * 6) + i) % 2 === 0 ? '#fde047' : '#fb7185';
+          ctx.beginPath();
+          ctx.arc(sx + i * 14, cy + 2, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (obs.type === 'beam') {
+        // 高空红色激光横梁（需下蹲通过）
+        const bottom = groundY - obs.bottomY;
+        const top = bottom - 34;
+        // 两侧能量柱
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(sx - obs.w * 0.5, top - 16, 12, 56);
+        ctx.fillRect(sx + obs.w * 0.5 - 12, top - 16, 12, 56);
+        // 激光束
+        ctx.shadowColor = '#f43f5e';
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(sx - obs.w * 0.5 + 10, top + 6, obs.w - 20, 18);
+        ctx.fillStyle = '#fff1f2';
+        ctx.fillRect(sx - obs.w * 0.5 + 10, top + 12, obs.w - 20, 6);
+        ctx.shadowBlur = 0;
+        ctx.font = 'bold 11px "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fecdd3';
+        ctx.fillText('⬇ 下蹲通过', sx, top - 20);
+      }
+      ctx.restore();
+    }
+  }
+
+  // === 绘制可收集物 ===
+  function drawCollectibles() {
+    for (const item of collectibles) {
+      if (item.collected) continue;
+      const sx = item.x - cameraX;
+      if (sx < -60 || sx > stageW + 60) continue;
+      const sy = groundY + item.y + Math.sin(worldTime * 3.8 + item.phase) * 5;
+
+      ctx.save();
+      if (item.type === 'star') {
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = '#fde047';
+        drawStarShape(sx, sy, 5, 13, 6);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      } else if (item.type === 'heart') {
+        ctx.font = '24px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('💖', sx, sy);
+      } else if (item.type === 'battery') {
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = '#0ea5e9';
+        ctx.beginPath();
+        ctx.roundRect(sx - 11, sy - 14, 22, 28, 6);
+        ctx.fill();
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.font = '15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('⚡', sx, sy + 1);
+      }
+      ctx.restore();
+    }
+  }
+
+  // === 绘制终点：星际传送门 🌀 ===
+  function drawPortal(level) {
+    const sx = level.length + 28 - cameraX;
+    if (sx < -200 || sx > stageW + 240) return;
+    const cy = groundY - 82;
+
+    ctx.save();
+    // 传送门底座
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.roundRect(sx - 56, groundY - 16, 112, 16, 6);
+    ctx.fill();
+    ctx.fillStyle = level.portalColor;
+    ctx.fillRect(sx - 44, groundY - 12, 88, 5);
+
+    // 外层光晕
+    const glow = ctx.createRadialGradient(sx, cy, 18, sx, cy, 108);
+    glow.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+    glow.addColorStop(0.4, level.portalColor + 'aa');
+    glow.addColorStop(0.75, 'rgba(139, 92, 246, 0.35)');
+    glow.addColorStop(1, 'rgba(139, 92, 246, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(sx, cy, 108, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 旋转双星环
+    ctx.translate(sx, cy);
+    ctx.rotate(worldTime * 1.8);
+    ctx.strokeStyle = '#67e8f9';
+    ctx.lineWidth = 6;
+    ctx.setLineDash([22, 10]);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 56, 74, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.rotate(-worldTime * 3.6);
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([14, 12]);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 44, 60, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 漩涡中心与蓝色地球倒影
+    const vortex = ctx.createRadialGradient(0, 0, 4, 0, 0, 46);
+    vortex.addColorStop(0, '#ffffff');
+    vortex.addColorStop(0.35, '#38bdf8');
+    vortex.addColorStop(0.75, '#6d28d9');
+    vortex.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = vortex;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 38, 52, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = '28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🌍', 0, 0);
+
+    ctx.restore();
+
+    // 传送门顶部指示牌
+    ctx.save();
+    ctx.font = 'bold 15px "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#67e8f9';
+    ctx.fillText('🌀 星际传送门 · 逃离终点', sx, cy - 88);
+    ctx.restore();
+  }
+
+  // === 绘制主角：小宇航员 👩‍🚀 ===
+  function drawAstronaut() {
+    const sx = astro.x - cameraX;
+    const sy = groundY + astro.y;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    // 穿越传送门时旋转缩放吸入
+    if (state === 'enteringPortal') {
+      const s = Math.max(0.1, 1 - astro.portalProgress * 0.85);
+      ctx.translate(0, -36);
+      ctx.rotate(astro.portalProgress * 8);
+      ctx.scale(s, s);
+      ctx.translate(0, 36);
+    }
+
+    // 隐身特效（半透明星光剪影，最后 0.8s 闪烁提示）
+    if (astro.stealthTimer > 0) {
+      const blink = astro.stealthTimer < 0.8 ? (Math.sin(worldTime * 28) > 0 ? 0.65 : 0.25) : 0.34;
+      ctx.globalAlpha = blink;
+    } else if (astro.hurtInvuln > 0 && Math.floor(worldTime * 18) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    // 地面阴影
+    if (astro.y >= -6 && !astro.onPlanet) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 22, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 安全星球金色保护光环围绕宇航员
+    if (astro.onPlanet) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, -38, 42 + Math.sin(worldTime * 8) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.scale(astro.facing, 1);
+
+    const crouch = astro.ducking ? 0.72 : 1;
+    const legSwing = Math.abs(astro.vx) > 25 && (astro.y >= -2 || astro.onPlanet) ? Math.sin(astro.runPhase) * 9 : 0;
+
+    // 喷气背包
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.roundRect(-24, -52 * crouch, 14, 28 * crouch, 5);
+    ctx.fill();
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(-22, -46 * crouch, 10, 8 * crouch);
+
+    // 空中喷气火焰
+    if (astro.y < -4 && !astro.onPlanet) {
+      const flameH = 12 + Math.sin(worldTime * 35) * 5;
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(-22, -24 * crouch);
+      ctx.lineTo(-12, -24 * crouch);
+      ctx.lineTo(-17, -24 * crouch + flameH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(-20, -24 * crouch);
+      ctx.lineTo(-14, -24 * crouch);
+      ctx.lineTo(-17, -24 * crouch + flameH * 0.6);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 双腿
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.moveTo(-5, -22 * crouch);
+    ctx.lineTo(-7 - legSwing, -4);
+    ctx.moveTo(6, -22 * crouch);
+    ctx.lineTo(8 + legSwing, -4);
+    ctx.stroke();
+
+    // 太空靴
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.roundRect(-13 - legSwing, -8, 12, 8, 4);
+    ctx.roundRect(2 + legSwing, -8, 12, 8, 4);
+    ctx.fill();
+
+    // 白色宇航服身体
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.roundRect(-14, -52 * crouch, 28, 33 * crouch, 10);
+    ctx.fill();
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // 胸口控制面板
+    ctx.fillStyle = '#0ea5e9';
+    ctx.beginPath();
+    ctx.roundRect(-7, -43 * crouch, 14, 10 * crouch, 3);
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(-2, -38 * crouch, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath();
+    ctx.arc(3.5, -38 * crouch, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 手臂 + ❄️ 冰冻射线枪
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(8, -42 * crouch);
+    ctx.lineTo(18, -36 * crouch);
+    ctx.stroke();
+
+    // 冰冻枪
+    ctx.fillStyle = '#06b6d4';
+    ctx.beginPath();
+    ctx.roundRect(14, -42 * crouch, 16, 9, 4);
+    ctx.fill();
+    ctx.fillStyle = astro.blasterGlow > 0 ? '#ffffff' : '#67e8f9';
+    ctx.beginPath();
+    ctx.arc(30, -37.5 * crouch, astro.blasterGlow > 0 ? 5.5 : 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 头盔
+    const headY = -63 * crouch;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, headY, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#bae6fd';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // 蓝色面罩
+    const visorGrad = ctx.createLinearGradient(-10, headY - 10, 12, headY + 10);
+    visorGrad.addColorStop(0, '#0f172a');
+    visorGrad.addColorStop(0.6, '#1e3a8a');
+    visorGrad.addColorStop(1, '#38bdf8');
+    ctx.fillStyle = visorGrad;
+    ctx.beginPath();
+    ctx.roundRect(-8, headY - 10, 21, 17, 8);
+    ctx.fill();
+
+    // 可爱眼睛
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, headY - 2, 2.6, 0, Math.PI * 2);
+    ctx.arc(8, headY - 2, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    // 面罩高光
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(-3, headY - 6, 4, 2, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 头顶小天线
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-2, headY - 18);
+    ctx.lineTo(-4, headY - 26);
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(-4, headY - 27, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // 隐身光圈外框
+    if (astro.stealthTimer > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(sx, sy - 38, 36, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = 'bold 12px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e9d5ff';
+      ctx.fillText(`👻 隐身 ${astro.stealthTimer.toFixed(1)}s`, sx, sy - 86);
+      ctx.restore();
+    }
+  }
+
+  // === 绘制宇宙怪兽 👾（含 2 次护盾图标、冰冻大冰块、隐身问号、安全星球徘徊状态） ===
+  function drawMonster() {
+    const sx = monster.x - cameraX;
+    if (sx < -160 || sx > stageW + 160) return;
+    const sy = groundY + monster.y;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    // 地面阴影
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 34, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const stomp = monster.frozenTimer > 0 ? 0 : Math.abs(Math.sin(monster.runPhase)) * 7;
+    const facing = monster.vx < -5 ? -1 : 1;
+
+    ctx.save();
+    ctx.translate(0, -stomp);
+    ctx.scale(facing, 1);
+
+    // 粗壮双脚
+    ctx.fillStyle = '#581c87';
+    ctx.beginPath();
+    ctx.roundRect(-24, -18, 16, 18, 6);
+    ctx.roundRect(8, -18, 16, 18, 6);
+    ctx.fill();
+
+    // 怪兽圆滚滚大身体
+    const bodyGrad = ctx.createRadialGradient(-10, -58, 8, 0, -48, 42);
+    bodyGrad.addColorStop(0, '#c084fc');
+    bodyGrad.addColorStop(0.55, '#7e22ce');
+    bodyGrad.addColorStop(1, '#3b0764');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -48, 36, 40, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#e879f9';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // 肚皮亮绿斑纹
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(6, -38, 18, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 两条发光触角
+    ctx.strokeStyle = '#a855f7';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-12, -84);
+    ctx.quadraticCurveTo(-24, -104, -16, -110);
+    ctx.moveTo(12, -84);
+    ctx.quadraticCurveTo(24, -104, 18, -110);
+    ctx.stroke();
+    ctx.fillStyle = '#4ade80';
+    ctx.beginPath();
+    ctx.arc(-16, -110, 5, 0, Math.PI * 2);
+    ctx.arc(18, -110, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 小爪子
+    ctx.fillStyle = '#9333ea';
+    ctx.beginPath();
+    ctx.ellipse(30, -44, 12, 8, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(38, -46, 3, 0, Math.PI * 2);
+    ctx.arc(39, -40, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 三只大眼睛
+    const eyePositions = [
+      { x: -6, y: -62, r: 7.5 },
+      { x: 10, y: -67, r: 9.5 },
+      { x: 24, y: -59, r: 6.5 },
+    ];
+    for (const ep of eyePositions) {
+      ctx.fillStyle = '#fefce8';
+      ctx.beginPath();
+      ctx.arc(ep.x, ep.y, ep.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = monster.frozenTimer > 0 ? '#06b6d4' : '#ef4444';
+      ctx.beginPath();
+      ctx.arc(ep.x + 2, ep.y, ep.r * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ep.x + 3.5, ep.y - 2, ep.r * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 锯齿大嘴巴
+    ctx.fillStyle = '#1e1b4b';
+    ctx.beginPath();
+    ctx.roundRect(-6, -42, 28, 12, 6);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(-2, -42);
+    ctx.lineTo(2, -35);
+    ctx.lineTo(6, -42);
+    ctx.moveTo(10, -42);
+    ctx.lineTo(14, -35);
+    ctx.lineTo(18, -42);
+    ctx.fill();
+
+    ctx.restore();
+
+    // 🧊 冰冻大冰块覆盖层！
+    if (monster.frozenTimer > 0) {
+      const iceGrad = ctx.createLinearGradient(-46, -104, 46, 6);
+      iceGrad.addColorStop(0, 'rgba(186, 230, 253, 0.72)');
+      iceGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.45)');
+      iceGrad.addColorStop(1, 'rgba(14, 116, 144, 0.65)');
+      ctx.fillStyle = iceGrad;
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-46, -106, 92, 110, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // 冰面高光斜线
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-34, -92);
+      ctx.lineTo(-10, -68);
+      ctx.moveTo(14, -94);
+      ctx.lineTo(34, -74);
+      ctx.stroke();
+
+      // 冰冻剩余时间条
+      ctx.font = 'bold 13px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillText(`🧊 冻住 ${monster.frozenTimer.toFixed(1)}s`, 0, -118);
+    } else {
+      // 头顶显示怪兽剩余阻挡护盾（每局最多 2 次）
+      const shieldDisplay =
+        monster.blocksLeft > 0
+          ? `🛡️×${monster.blocksLeft} 可阻挡`
+          : '护盾已破 · 可冰冻!';
+      ctx.font = 'bold 12px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = monster.blocksLeft > 0 ? '#e9d5ff' : '#67e8f9';
+      ctx.fillText(shieldDisplay, 0, -118);
+
+      if (monster.confused) {
+        ctx.font = 'bold 20px sans-serif';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('❓ ❓', 0, -138);
+      } else if (monster.blockedByPlanet) {
+        ctx.font = 'bold 13px "PingFang SC", sans-serif';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('😤 星球上抓不到！', 0, -138);
+      }
+    }
+
+    // 🛡️ 怪兽格挡瞬间撑起的紫色能量盾！
+    if (monster.blockAnimTimer > 0) {
+      const alpha = Math.min(1, monster.blockAnimTimer / 0.4);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#e879f9';
+      ctx.fillStyle = 'rgba(192, 132, 252, 0.34)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(28, -50, 44, -Math.PI * 0.55, Math.PI * 0.55);
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // === 绘制冰冻光线与护盾特效 ===
+  function drawEffects() {
+    // 冰冻光线
+    for (const b of freezeBeams) {
+      const alpha = b.life / b.maxLife;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 16;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 12 * alpha;
+      ctx.beginPath();
+      ctx.moveTo(b.x1 - cameraX, groundY + b.y1);
+      ctx.lineTo(b.x2 - cameraX, groundY + b.y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5 * alpha;
+      ctx.beginPath();
+      ctx.moveTo(b.x1 - cameraX, groundY + b.y1);
+      ctx.lineTo(b.x2 - cameraX, groundY + b.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 怪兽护盾爆发波纹
+    for (const sb of shieldBursts) {
+      const t = 1 - sb.life / sb.maxLife;
+      const sx = sb.x - cameraX;
+      const sy = groundY + sb.y;
+      ctx.save();
+      ctx.globalAlpha = 1 - t;
+      ctx.strokeStyle = sb.shattered ? '#fde047' : '#e879f9';
+      ctx.lineWidth = 5 * (1 - t);
+      ctx.beginPath();
+      ctx.arc(sx, sy, 26 + t * 52, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 粒子
+    for (const p of particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x - cameraX, groundY + p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 飘字提示
+    for (const t of floatingTexts) {
+      const alpha = Math.min(1, t.life / (t.maxLife * 0.4));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = 'bold 16px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(7, 11, 30, 0.85)';
+      ctx.strokeText(t.text, t.x - cameraX, groundY + t.y);
+      ctx.fillStyle = t.color;
+      ctx.fillText(t.text, t.x - cameraX, groundY + t.y);
+      ctx.restore();
+    }
+  }
+
+  // === 主渲染 ===
+  function render() {
+    const level = LEVELS[currentLevelIdx];
+    ctx.save();
+    if (shakeTimer > 0) {
+      const dx = (Math.random() - 0.5) * shakePower * 2;
+      const dy = (Math.random() - 0.5) * shakePower * 2;
+      ctx.translate(dx, dy);
+    }
+
+    drawBackground(level);
+    drawSafePlanets(level);
+    drawPortal(level);
+    drawObstacles(level);
+    drawCollectibles();
+    drawMonster();
+    drawAstronaut();
+    drawEffects();
+
+    ctx.restore();
+  }
+
+  // === 画布自适应 ===
+  function resizeCanvas() {
+    const wrap = document.getElementById('stageWrap');
+    const rect = wrap.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    stageW = Math.max(320, Math.floor(rect.width));
+    stageH = Math.max(260, Math.floor(rect.height));
+    canvas.width = Math.floor(stageW * dpr);
+    canvas.height = Math.floor(stageH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    groundY = Math.floor(stageH * 0.8);
+  }
+
+  // === 绑定按键与触屏按钮 ===
+  function bindHoldButton(btn, onDown, onUp) {
+    const start = (e) => {
+      e.preventDefault();
+      sfx.unlock();
+      btn.classList.add('active');
+      onDown();
+    };
+    const end = (e) => {
+      e.preventDefault();
+      btn.classList.remove('active');
+      onUp();
+    };
+    btn.addEventListener('pointerdown', start);
+    btn.addEventListener('pointerup', end);
+    btn.addEventListener('pointerleave', end);
+    btn.addEventListener('pointercancel', end);
+  }
+
+  function bindTapButton(btn, onTap) {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      sfx.unlock();
+      btn.classList.add('active');
+      onTap();
+    });
+    const clear = () => btn.classList.remove('active');
+    btn.addEventListener('pointerup', clear);
+    btn.addEventListener('pointerleave', clear);
+    btn.addEventListener('pointercancel', clear);
+  }
+
+  bindHoldButton(
+    btnForward,
+    () => {
+      input.forward = true;
+    },
+    () => {
+      input.forward = false;
+    }
+  );
+  bindHoldButton(
+    btnBackward,
+    () => {
+      input.backward = true;
+    },
+    () => {
+      input.backward = false;
+    }
+  );
+  bindHoldButton(
+    btnDuck,
+    () => {
+      if (!input.duck) sfx.duck();
+      input.duck = true;
+    },
+    () => {
+      input.duck = false;
+    }
+  );
+  bindTapButton(btnJump, requestJump);
+  bindTapButton(btnFreeze, triggerFreeze);
+  bindTapButton(btnStealth, triggerStealth);
+
+  autoRunCheck.addEventListener('change', () => {
+    input.autoRun = autoRunCheck.checked;
+  });
+
+  // 键盘事件
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      e.preventDefault();
+    }
+    sfx.unlock();
+
+    if (code === 'ArrowRight' || code === 'KeyD') {
+      input.forward = true;
+      btnForward.classList.add('active');
+    } else if (code === 'ArrowLeft' || code === 'KeyA') {
+      input.backward = true;
+      btnBackward.classList.add('active');
+    } else if (code === 'ArrowDown' || code === 'KeyS') {
+      if (!input.duck) sfx.duck();
+      input.duck = true;
+      btnDuck.classList.add('active');
+    } else if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
+      if (!e.repeat) {
+        btnJump.classList.add('active');
+        requestJump();
+      }
+    } else if (code === 'KeyE' || code === 'KeyJ' || code === 'KeyQ') {
+      if (!e.repeat) triggerFreeze();
+    } else if (code === 'KeyF' || code === 'KeyK' || code === 'ShiftLeft' || code === 'ShiftRight') {
+      if (!e.repeat) triggerStealth();
+    } else if (code === 'KeyR' && state === 'playing') {
+      loadLevel(currentLevelIdx, true);
+    } else if (code === 'Enter') {
+      if (state === 'menu') {
+        loadLevel(currentLevelIdx, true);
+      } else if (state === 'win' && currentLevelIdx < LEVELS.length - 1) {
+        loadLevel(currentLevelIdx + 1, true);
+      } else if (state === 'lose') {
+        loadLevel(currentLevelIdx, true);
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    if (code === 'ArrowRight' || code === 'KeyD') {
+      input.forward = false;
+      btnForward.classList.remove('active');
+    } else if (code === 'ArrowLeft' || code === 'KeyA') {
+      input.backward = false;
+      btnBackward.classList.remove('active');
+    } else if (code === 'ArrowDown' || code === 'KeyS') {
+      input.duck = false;
+      btnDuck.classList.remove('active');
+    } else if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
+      btnJump.classList.remove('active');
+    }
+  });
+
+  // 顶部与弹窗按钮
+  startBtn.addEventListener('click', () => {
+    sfx.unlock();
+    loadLevel(currentLevelIdx, true);
+  });
+
+  nextBtn.addEventListener('click', () => {
+    sfx.unlock();
+    loadLevel(currentLevelIdx + 1, true);
+  });
+
+  retryBtn.addEventListener('click', () => {
+    sfx.unlock();
+    loadLevel(currentLevelIdx, true);
+  });
+
+  menuBtn.addEventListener('click', () => {
+    sfx.unlock();
+    renderLevelButtons();
+    state = 'menu';
+    startOverlay.classList.remove('hidden');
+    endOverlay.classList.add('hidden');
+  });
+
+  soundBtn.addEventListener('click', () => {
+    sfx.unlock();
+    sfx.toggleMute();
+  });
+
+  restartBtn.addEventListener('click', () => {
+    sfx.unlock();
+    loadLevel(currentLevelIdx, true);
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+
+  // === 主循环 ===
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // 初始化
+  resizeCanvas();
+  renderLevelButtons();
+  loadLevel(0, false);
+  requestAnimationFrame(loop);
+})();
