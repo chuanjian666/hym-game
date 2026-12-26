@@ -4439,36 +4439,61 @@
     cameraY = rawCamY;
   }
 
-  // === 画布自适应 ===
+  // === 画布自适应（移动端智能缩放到合适视野，桌面端保持 1:1 高清） ===
   function resizeCanvas() {
     const wrap = document.getElementById('stageWrap');
     const rect = wrap.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    stageW = Math.max(320, Math.floor(rect.width));
-    stageH = Math.max(260, Math.floor(rect.height));
-    canvas.width = Math.floor(stageW * dpr);
-    canvas.height = Math.floor(stageH * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    groundY = Math.floor(stageH * 0.8);
+    const cssW = Math.max(320, Math.floor(rect.width));
+    const cssH = Math.max(220, Math.floor(rect.height));
+    const zoom = Math.max(0.56, Math.min(1, cssW / 660, cssH / 380));
+    stageW = Math.round(cssW / zoom);
+    stageH = Math.round(cssH / zoom);
+    canvas.width = Math.floor(cssW * dpr);
+    canvas.height = Math.floor(cssH * dpr);
+    ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
+    groundY = Math.floor(stageH * (cssW <= 680 ? 0.84 : 0.8));
   }
 
-  // === 绑定按键与触屏按钮 ===
+  // === 绑定按键与多点触控手柄按钮 ===
   function bindHoldButton(btn, onDown, onUp) {
+    const activePointers = new Set();
     const start = (e) => {
       e.preventDefault();
       sfx.unlock();
+      if (btn.setPointerCapture) {
+        try {
+          btn.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+      activePointers.add(e.pointerId);
       btn.classList.add('active');
       onDown();
     };
     const end = (e) => {
       e.preventDefault();
-      btn.classList.remove('active');
-      onUp();
+      if (e.pointerId !== undefined) {
+        activePointers.delete(e.pointerId);
+      } else {
+        activePointers.clear();
+      }
+      if (activePointers.size === 0) {
+        btn.classList.remove('active');
+        onUp();
+      }
     };
     btn.addEventListener('pointerdown', start);
     btn.addEventListener('pointerup', end);
-    btn.addEventListener('pointerleave', end);
     btn.addEventListener('pointercancel', end);
+    btn.addEventListener('lostpointercapture', end);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('blur', () => {
+      if (activePointers.size > 0) {
+        activePointers.clear();
+        btn.classList.remove('active');
+        onUp();
+      }
+    });
   }
 
   function bindTapButton(btn, onTap) {
@@ -4482,7 +4507,39 @@
     btn.addEventListener('pointerup', clear);
     btn.addEventListener('pointerleave', clear);
     btn.addEventListener('pointercancel', clear);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
   }
+
+  // 移动端轻触/滑动画布也能直观跳跃或下蹲
+  let canvasTouchStartY = null;
+  let canvasDuckSwipeTimer = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (state !== 'playing') return;
+    sfx.unlock();
+    canvasTouchStartY = e.clientY;
+    requestJump();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (state !== 'playing' || canvasTouchStartY === null) return;
+    if (e.clientY - canvasTouchStartY > 36) {
+      canvasTouchStartY = null;
+      if (!input.duck) sfx.duck();
+      input.duck = true;
+      btnDuck.classList.add('active');
+      clearTimeout(canvasDuckSwipeTimer);
+      canvasDuckSwipeTimer = setTimeout(() => {
+        input.duck = false;
+        btnDuck.classList.remove('active');
+      }, 650);
+    }
+  });
+  canvas.addEventListener('pointerup', () => {
+    canvasTouchStartY = null;
+  });
+  canvas.addEventListener('pointercancel', () => {
+    canvasTouchStartY = null;
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   bindHoldButton(
     btnForward,
@@ -4636,6 +4693,10 @@
   });
 
   window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resizeCanvas);
+  }
 
   // === 主循环 ===
   let lastTs = performance.now();
