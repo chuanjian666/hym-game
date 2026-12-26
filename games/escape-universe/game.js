@@ -63,31 +63,37 @@
   const COYOTE_TIME = 0.14;
   const JUMP_BUFFER_TIME = 0.15;
 
-  // === 3 首强节奏科幻背景音乐曲库（支持随跳跃和怪兽距离实时动态演变） ===
+  // === 3 首节奏清晰的科幻背景音乐曲库（稳定恒速播放，和谐耐听） ===
   const BGM_TRACKS = [
     {
       id: 'interstellar',
       label: '🎵 1·星际脉动',
       title: '🌌 星际脉动（梦幻脉冲电音）',
-      baseBpm: 120,
+      baseBpm: 118,
       kickSteps: [0, 4, 8, 12],
       snareSteps: [4, 12],
       hatSteps: [2, 6, 10, 14],
-      bassSteps: [0, 2, 3, 6, 8, 10, 11, 14],
-      bassRoots: [110.0, 87.31, 130.81, 98.0], // Am9 -> Fmaj7 -> Cmaj9 -> G6
+      bassSteps: [0, 2, 4, 6, 8, 10, 12, 14],
+      bassRoots: [110.0, 87.31, 130.81, 98.0], // Am -> F -> C -> G
       padChords: [
-        [220.0, 261.63, 329.63, 493.88],
-        [174.61, 220.0, 261.63, 329.63],
-        [196.0, 261.63, 293.66, 329.63],
+        [220.0, 261.63, 329.63, 440.0],
+        [174.61, 220.0, 261.63, 349.23],
+        [196.0, 261.63, 329.63, 392.0],
         [196.0, 246.94, 293.66, 392.0],
       ],
       arps: [
-        [440.0, 523.25, 659.25, 493.88, 659.25, 783.99, 659.25, 523.25],
-        [349.23, 440.0, 523.25, 659.25, 523.25, 440.0, 349.23, 523.25],
-        [392.0, 523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25],
-        [392.0, 493.88, 587.33, 659.25, 493.88, 392.0, 329.63, 493.88],
+        [440.0, 523.25, 659.25, 523.25, 440.0, 659.25, 783.99, 659.25],
+        [349.23, 440.0, 523.25, 440.0, 349.23, 523.25, 659.25, 523.25],
+        [392.0, 523.25, 659.25, 523.25, 392.0, 659.25, 783.99, 659.25],
+        [392.0, 493.88, 587.33, 493.88, 392.0, 587.33, 659.25, 587.33],
       ],
-      lead: [659.25, 0, 587.33, 0, 523.25, 659.25, 493.88, 0, 440.0, 0, 523.25, 0, 659.25, 783.99, 659.25, 0],
+      // 4 小节严格同调旋律（A 自然小调 / C 大调，绝不跑调）
+      leadBars: [
+        [659.25, 0, 587.33, 0, 523.25, 0, 493.88, 0, 440.0, 0, 523.25, 0, 659.25, 0, 0, 0],
+        [698.46, 0, 659.25, 0, 523.25, 0, 440.0, 0, 523.25, 0, 659.25, 0, 523.25, 0, 0, 0],
+        [783.99, 0, 659.25, 0, 587.33, 0, 523.25, 0, 659.25, 0, 783.99, 0, 659.25, 0, 0, 0],
+        [587.33, 0, 659.25, 0, 587.33, 0, 493.88, 0, 392.0, 0, 493.88, 0, 587.33, 0, 0, 0],
+      ],
       leadWave: 'triangle',
       bassWave: 'sawtooth',
       arpWave: 'triangle',
@@ -95,39 +101,45 @@
     {
       id: 'cyberchase',
       label: '⚡ 2·赛博追击',
-      title: '⚡ 赛博追击（高能疾速节拍）',
-      baseBpm: 132,
-      kickSteps: [0, 3, 6, 8, 10, 12],
-      snareSteps: [4, 12, 15],
+      title: '⚡ 赛博追击（高能节奏电音）',
+      baseBpm: 126,
+      kickSteps: [0, 4, 8, 10, 12],
+      snareSteps: [4, 12],
       hatSteps: [0, 2, 4, 6, 8, 10, 12, 14],
-      bassSteps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
-      bassRoots: [146.83, 116.54, 130.81, 110.0], // Dm -> Bb -> C -> A
+      bassSteps: [0, 2, 3, 4, 6, 8, 10, 11, 12, 14],
+      bassRoots: [146.83, 116.54, 130.81, 110.0], // Dm -> Bb -> C -> Am
       padChords: [
         [293.66, 349.23, 440.0],
         [233.08, 293.66, 349.23],
         [261.63, 329.63, 392.0],
-        [220.0, 277.18, 329.63],
+        [220.0, 261.63, 329.63],
       ],
       arps: [
         [587.33, 698.46, 880.0, 698.46, 587.33, 880.0, 1046.5, 880.0],
         [466.16, 587.33, 698.46, 587.33, 466.16, 698.46, 880.0, 698.46],
         [523.25, 659.25, 783.99, 659.25, 523.25, 783.99, 987.77, 783.99],
-        [440.0, 554.37, 659.25, 880.0, 659.25, 554.37, 440.0, 659.25],
+        [440.0, 523.25, 659.25, 523.25, 440.0, 659.25, 880.0, 659.25],
       ],
-      lead: [880.0, 0, 880.0, 783.99, 698.46, 0, 587.33, 698.46, 659.25, 0, 698.46, 880.0, 1046.5, 0, 880.0, 783.99],
-      leadWave: 'sawtooth',
+      // 4 小节 D 小调同调高能旋律
+      leadBars: [
+        [880.0, 0, 880.0, 783.99, 698.46, 0, 587.33, 0, 698.46, 0, 783.99, 0, 880.0, 0, 0, 0],
+        [932.33, 0, 880.0, 783.99, 698.46, 0, 587.33, 0, 698.46, 0, 880.0, 0, 698.46, 0, 0, 0],
+        [783.99, 0, 783.99, 698.46, 659.25, 0, 523.25, 0, 659.25, 0, 783.99, 0, 1046.5, 0, 0, 0],
+        [880.0, 0, 783.99, 0, 698.46, 0, 659.25, 0, 587.33, 0, 659.25, 0, 587.33, 0, 0, 0],
+      ],
+      leadWave: 'triangle',
       bassWave: 'sawtooth',
-      arpWave: 'square',
+      arpWave: 'triangle',
     },
     {
       id: 'arcade',
       label: '🛸 3·星舰律动',
       title: '🛸 星舰律动（复古芯片放克）',
-      baseBpm: 124,
-      kickSteps: [0, 4, 8, 11, 12],
+      baseBpm: 120,
+      kickSteps: [0, 4, 8, 12],
       snareSteps: [4, 12],
-      hatSteps: [1, 2, 5, 6, 9, 10, 13, 14],
-      bassSteps: [0, 2, 4, 7, 8, 10, 12, 14, 15],
+      hatSteps: [2, 6, 10, 14],
+      bassSteps: [0, 2, 4, 7, 8, 10, 12, 14],
       bassRoots: [130.81, 98.0, 110.0, 87.31], // C -> G -> Am -> F
       padChords: [
         [261.63, 329.63, 392.0],
@@ -141,7 +153,13 @@
         [440.0, 523.25, 659.25, 880.0, 659.25, 523.25, 440.0, 659.25],
         [349.23, 440.0, 523.25, 698.46, 523.25, 440.0, 349.23, 523.25],
       ],
-      lead: [523.25, 659.25, 783.99, 0, 1046.5, 0, 783.99, 659.25, 587.33, 0, 659.25, 523.25, 440.0, 523.25, 659.25, 0],
+      // 4 小节 C 大调轻快芯片旋律
+      leadBars: [
+        [523.25, 0, 659.25, 0, 783.99, 0, 1046.5, 0, 783.99, 0, 659.25, 0, 523.25, 0, 0, 0],
+        [587.33, 0, 659.25, 0, 783.99, 0, 587.33, 0, 493.88, 0, 587.33, 0, 783.99, 0, 0, 0],
+        [880.0, 0, 783.99, 0, 659.25, 0, 523.25, 0, 659.25, 0, 783.99, 0, 659.25, 0, 0, 0],
+        [698.46, 0, 659.25, 0, 523.25, 0, 440.0, 0, 523.25, 0, 587.33, 0, 523.25, 0, 0, 0],
+      ],
       leadWave: 'square',
       bassWave: 'triangle',
       arpWave: 'triangle',
@@ -242,51 +260,28 @@
       }
     }
 
-    setDynamicParams({ mood, tension = 0, boostActive = false, levelIdx = 0 }) {
+    setDynamicParams({ mood }) {
       const track = this.getTrack();
-      this.tension = Math.max(0, Math.min(1, tension));
-      this.boostActive = Boolean(boostActive);
       const moodChanged = this.bgmMood !== mood || this.appliedMood !== mood;
       this.bgmMood = mood;
-
-      // 实时根据怪兽距离 + 加速状态调节节拍 BPM！
-      if (mood === 'menu') {
-        this.bgmBpm = track.baseBpm - 6;
-      } else if (mood === 'safe') {
-        this.bgmBpm = track.baseBpm - 2 + levelIdx * 0.8;
-      } else {
-        this.bgmBpm =
-          track.baseBpm +
-          levelIdx * 1.4 +
-          Math.round(this.tension * 20) +
-          (this.boostActive ? 10 : 0);
-      }
+      // 背景音乐保持各自曲目恒定自然的 BPM，不再随加速或距离怪异变速！
+      this.bgmBpm = track.baseBpm;
 
       if (!this.ctx || !this.bgmFilter || !this.bgmBus) return;
       this.appliedMood = mood;
-      const targetCutoff =
-        mood === 'safe'
-          ? 1050
-          : mood === 'menu'
-          ? 2700
-          : Math.round(3200 + this.tension * 3400 + (this.boostActive ? 1200 : 0));
+      const targetCutoff = mood === 'safe' ? 1400 : mood === 'menu' ? 3000 : 4600;
 
       if (moodChanged || Math.abs(targetCutoff - this.lastCutoff) > 120) {
         this.lastCutoff = targetCutoff;
-        this.bgmFilter.frequency.setTargetAtTime(targetCutoff, this.ctx.currentTime, 0.14);
+        this.bgmFilter.frequency.setTargetAtTime(targetCutoff, this.ctx.currentTime, 0.18);
       }
       if (moodChanged) {
         this.syncBgmGain();
       }
     }
 
-    setBgmMood(mood, bpmOffset = 0) {
-      this.setDynamicParams({
-        mood,
-        tension: mood === 'chase' ? Math.max(0, Math.min(1, bpmOffset / 18)) : 0,
-        boostActive: false,
-        levelIdx: 0,
-      });
+    setBgmMood(mood) {
+      this.setDynamicParams({ mood });
     }
 
     toggleMute() {
@@ -304,7 +299,7 @@
       this.trackIdx = ((idx % BGM_TRACKS.length) + BGM_TRACKS.length) % BGM_TRACKS.length;
       this.stepIdx = 0;
       const track = this.getTrack();
-      this.bgmBpm = this.bgmMood === 'menu' ? track.baseBpm - 6 : track.baseBpm;
+      this.bgmBpm = track.baseBpm;
       this.syncTrackUI();
       this.syncBgmGain();
       return track;
@@ -416,10 +411,7 @@
       const track = this.getTrack();
       const bar = Math.floor(step / 16); // 0..3
       const beatStep = step % 16;
-      const isChase = this.bgmMood === 'chase';
       const isMenu = this.bgmMood === 'menu';
-      const tension = isChase ? this.tension : 0;
-      const boost = isChase && this.boostActive;
 
       // 1) 宇宙星云氛围长音 Pad（温暖铺底）
       if (beatStep === 0) {
@@ -430,9 +422,9 @@
           const g = this.ctx.createGain();
           osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
           osc.frequency.setValueAtTime(freq, t);
-          osc.detune.setValueAtTime(idx % 2 === 0 ? -6 : 6, t);
+          osc.detune.setValueAtTime(idx % 2 === 0 ? -5 : 5, t);
           g.gain.setValueAtTime(0.0001, t);
-          g.gain.linearRampToValueAtTime(isMenu ? 0.065 : 0.06, t + 0.22);
+          g.gain.linearRampToValueAtTime(0.06, t + 0.22);
           g.gain.exponentialRampToValueAtTime(0.0001, t + padDur);
           osc.connect(g);
           g.connect(this.bgmFilter);
@@ -441,17 +433,10 @@
         });
       }
 
-      // 2) 强律动科幻贝斯（选单也带轻节奏，追击/加速/紧张时更带劲）
+      // 2) 稳定弹性的科幻贝斯
       const playBass = track.bassSteps.includes(beatStep) && (!isMenu || beatStep % 4 === 0 || beatStep % 4 === 2);
       if (playBass) {
-        const octMult =
-          beatStep % 4 === 3
-            ? 2
-            : beatStep % 4 === 2
-            ? 1.5
-            : tension > 0.6 && beatStep % 2 === 1
-            ? 2
-            : 1;
+        const octMult = beatStep % 4 === 2 ? 2 : 1;
         const root = track.bassRoots[bar] * octMult;
         const osc = this.ctx.createOscillator();
         const flt = this.ctx.createBiquadFilter();
@@ -459,10 +444,9 @@
         osc.type = track.bassWave;
         osc.frequency.setValueAtTime(root, t);
         flt.type = 'lowpass';
-        const bassCut = (isMenu ? 900 : 1450) + tension * 1100 + (boost ? 700 : 0);
-        flt.frequency.setValueAtTime(bassCut, t);
-        flt.frequency.exponentialRampToValueAtTime(320, t + 0.14);
-        const bVol = isMenu ? 0.13 : 0.22 + tension * 0.05;
+        flt.frequency.setValueAtTime(isMenu ? 960 : 1480, t);
+        flt.frequency.exponentialRampToValueAtTime(340, t + 0.14);
+        const bVol = isMenu ? 0.14 : 0.21;
         g.gain.setValueAtTime(0.0001, t);
         g.gain.linearRampToValueAtTime(bVol, t + 0.008);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
@@ -473,13 +457,12 @@
         osc.stop(t + 0.17);
       }
 
-      // 3) 星际琶音 Arpeggio（自带太空回声；加速或高紧张时加亮八度闪烁）
-      if (beatStep % 2 === 0 || (isChase && (tension > 0.35 || boost) && beatStep % 4 === 3)) {
+      // 3) 干净和谐的星际琶音 Arpeggio
+      if (beatStep % 2 === 0) {
         const arpList = track.arps[bar];
-        const baseFreq = arpList[Math.floor(beatStep / 2) % arpList.length];
-        const freq = boost && beatStep % 4 === 2 ? baseFreq * 1.5 : baseFreq;
-        const dur = isChase ? 0.16 : 0.28;
-        const vol = track.arpWave === 'square' ? 0.075 : isChase ? 0.125 : 0.1;
+        const freq = arpList[Math.floor(beatStep / 2) % arpList.length];
+        const dur = isMenu ? 0.24 : 0.18;
+        const vol = isMenu ? 0.095 : 0.115;
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
         osc.type = track.arpWave;
@@ -499,7 +482,7 @@
           eOsc.type = 'sine';
           eOsc.frequency.setValueAtTime(freq, echoT);
           eG.gain.setValueAtTime(0.0001, echoT);
-          eG.gain.linearRampToValueAtTime(vol * 0.36, echoT + 0.01);
+          eG.gain.linearRampToValueAtTime(vol * 0.32, echoT + 0.01);
           eG.gain.exponentialRampToValueAtTime(0.0001, echoT + dur * 0.8);
           eOsc.connect(eG);
           eG.connect(this.bgmFilter);
@@ -508,73 +491,34 @@
         }
       }
 
-      // 4) 风格专属主旋律 Lead
-      if (!isMenu || beatStep % 2 === 0) {
-        const leadFreq = track.lead[beatStep];
-        if (leadFreq) {
-          const osc = this.ctx.createOscillator();
-          const g = this.ctx.createGain();
-          osc.type = track.leadWave;
-          const transpose = bar === 3 ? 1.122 : bar === 2 ? 0.944 : 1;
-          osc.frequency.setValueAtTime(leadFreq * transpose, t);
-          const lVol = track.leadWave === 'triangle' ? 0.145 : 0.095;
-          g.gain.setValueAtTime(0.0001, t);
-          g.gain.linearRampToValueAtTime(isMenu ? lVol * 0.72 : lVol, t + 0.014);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.23);
-          osc.connect(g);
-          g.connect(this.bgmFilter);
-          osc.start(t);
-          osc.stop(t + 0.26);
-        }
+      // 4) 严格同调的 4 小节主旋律 Lead（绝不跑调）
+      const leadBar = track.leadBars[bar];
+      const leadFreq = leadBar ? leadBar[beatStep] : 0;
+      if (leadFreq) {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = track.leadWave;
+        osc.frequency.setValueAtTime(leadFreq, t);
+        const lVol = track.leadWave === 'square' ? 0.085 : 0.14;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(isMenu ? lVol * 0.72 : lVol, t + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+        osc.connect(g);
+        g.connect(this.bgmFilter);
+        osc.start(t);
+        osc.stop(t + 0.27);
       }
 
-      // 5) 强节奏鼓组（底鼓 + 军鼓 + 踩镲；菜单轻律动，追击强节拍，怪兽贴近时加倍急促！）
-      const kickHit =
-        track.kickSteps.includes(beatStep) ||
-        (isChase && tension > 0.45 && (beatStep === 10 || beatStep === 14));
-      if (kickHit) {
-        const kGain = isMenu ? 0.19 : 0.34 + tension * 0.08;
-        this.playKick(t, kGain, 170 + tension * 35);
+      // 5) 稳定干净的电子鼓组（底鼓 + 军鼓 + 踩镲，节拍始终均匀清晰）
+      if (track.kickSteps.includes(beatStep)) {
+        this.playKick(t, isMenu ? 0.18 : 0.32, 165);
       }
-
-      const snareHit = track.snareSteps.includes(beatStep);
-      if (snareHit && (!isMenu || beatStep === 4 || beatStep === 12)) {
-        this.playSnare(t, isMenu ? 0.09 : 0.2 + tension * 0.06);
+      if (track.snareSteps.includes(beatStep)) {
+        this.playSnare(t, isMenu ? 0.09 : 0.18);
       }
-
-      const hatHit =
-        track.hatSteps.includes(beatStep) ||
-        (isChase && tension > 0.32 && beatStep % 2 === 1) ||
-        (isChase && tension > 0.65);
-      if (hatHit) {
+      if (track.hatSteps.includes(beatStep)) {
         const openHat = beatStep === 6 || beatStep === 14;
-        const hGain = isMenu ? 0.045 : (openHat ? 0.1 : 0.068) + tension * 0.04;
-        this.playHat(t, hGain, openHat);
-      }
-
-      // 6) 怪兽逼近动态紧张层（心跳低频双脉冲 + 科幻雷达警报律动！）
-      if (isChase && tension > 0.4) {
-        const intensity = (tension - 0.4) / 0.6; // 0..1
-        // 急促科幻高音脉冲（与当前和弦同步）
-        if (beatStep % 2 === 1 || (tension > 0.72 && beatStep % 2 === 0)) {
-          const arpList = track.arps[bar];
-          const pulseFreq = arpList[0] * (beatStep % 4 === 3 ? 2 : 1.5);
-          const pOsc = this.ctx.createOscillator();
-          const pG = this.ctx.createGain();
-          pOsc.type = 'sawtooth';
-          pOsc.frequency.setValueAtTime(pulseFreq, t);
-          pG.gain.setValueAtTime(0.0001, t);
-          pG.gain.linearRampToValueAtTime(0.055 * intensity, t + 0.005);
-          pG.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
-          pOsc.connect(pG);
-          pG.connect(this.bgmFilter);
-          pOsc.start(t);
-          pOsc.stop(t + 0.075);
-        }
-        // 心跳低音双震动（当怪兽非常近 tension > 0.62）
-        if (tension > 0.62 && (beatStep === 2 || beatStep === 10)) {
-          this.playKick(t, 0.24 * intensity, 115);
-        }
+        this.playHat(t, isMenu ? 0.042 : openHat ? 0.09 : 0.062, openHat);
       }
     }
 
@@ -1167,80 +1111,115 @@
       cursor += Math.round(randRange(baseGapMin, baseGapMax));
     }
 
-    // 3. 随机生成多层天空星光浮台与弹射跳台（支持一路往上跳到高空云端！）
+    // 3. 随机错开生成多层天空星光浮台、弹射跳台与空中巡逻小怪！
     const platforms = [];
-    let sx = Math.round(randRange(460, 620));
-    while (sx < level.length - 560) {
-      const collidesPlanet = planets.some((p) => Math.abs(p.x - sx) < 165);
+    const skyMonsters = [];
+    const tryAddPlatform = (x, yOffset, w, tier, kind = 'normal') => {
+      if (x < 360 || x > level.length - 360) return null;
+      if (planets.some((p) => Math.abs(p.x - x) < 130 && Math.abs(p.yOffset - yOffset) < 120)) {
+        return null;
+      }
+      if (platforms.some((ep) => Math.abs(ep.x - x) < (ep.w + w) * 0.48 && Math.abs(ep.yOffset - yOffset) < 76)) {
+        return null;
+      }
+      const plat = {
+        x: Math.round(x),
+        yOffset: Math.round(yOffset),
+        w: Math.round(w),
+        tier,
+        kind,
+      };
+      platforms.push(plat);
+      return plat;
+    };
+
+    let sx = Math.round(randRange(450, 620));
+    while (sx < level.length - 540) {
+      const collidesPlanet = planets.some((p) => Math.abs(p.x - sx) < 155);
       if (collidesPlanet) {
-        sx += Math.round(randRange(220, 320));
+        sx += Math.round(randRange(200, 300));
         continue;
       }
 
-      // 第一层低空起跳台（或直接放一台 🚀 弹射跳台！）
-      const tier1Spring = Math.random() < 0.34;
-      const t1W = tier1Spring ? 116 : Math.round(randRange(125, 165));
-      const t1Y = Math.round(randRange(108, 126));
-      platforms.push({
-        x: sx,
-        yOffset: t1Y,
-        w: t1W,
-        tier: 1,
-        kind: tier1Spring ? 'spring' : 'normal',
-      });
+      // 随机挑选 3 种“错开式”高空平台布局，告别整齐台阶！
+      const layoutMode = pickRandom(['zigzag', 'wave', 'split']);
+      let maxClusterX = sx;
 
-      // 第二层中空云台
-      const t2X = sx + Math.round(randRange(165, 225));
-      const t2W = Math.round(randRange(135, 185));
-      const t2Y = t1Y + Math.round(randRange(108, 126));
-      if (t2X < level.length - 440 && !planets.some((p) => Math.abs(p.x - t2X) < 120)) {
-        const tier2Spring = !tier1Spring && Math.random() < 0.36;
-        platforms.push({
-          x: t2X,
-          yOffset: t2Y,
-          w: t2W,
-          tier: 2,
-          kind: tier2Spring ? 'spring' : 'normal',
-        });
-
-        // 第三层高空星桥
-        const t3X = t2X + Math.round(randRange(175, 235));
-        const t3W = Math.round(randRange(145, 210));
-        const t3Y = t2Y + Math.round(randRange(108, 128));
-        if (t3X < level.length - 380) {
-          platforms.push({
-            x: t3X,
-            yOffset: t3Y,
-            w: t3W,
-            tier: 3,
-            kind: 'normal',
-          });
-
-          // 较高概率继续延伸第四层深空极光天台（高空加速高速路！）
-          if (Math.random() < 0.72 && t3X + 260 < level.length - 360) {
-            const t4X = t3X + Math.round(randRange(185, 245));
-            const t4W = Math.round(randRange(160, 230));
-            const t4Y = t3Y + Math.round(randRange(102, 122));
-            platforms.push({
-              x: t4X,
-              yOffset: t4Y,
-              w: t4W,
-              tier: 4,
-              kind: 'normal',
-            });
-            sx = t4X + Math.round(randRange(420, 620));
-            continue;
-          }
-          sx = t3X + Math.round(randRange(380, 560));
-          continue;
-        }
+      if (layoutMode === 'zigzag') {
+        // 模式 A：左右回旋错开（跳上去再折返跳上更高错位平台！）
+        const p1 = tryAddPlatform(sx, randRange(104, 128), randRange(128, 162), 1, Math.random() < 0.28 ? 'spring' : 'normal');
+        const p2X = sx + randRange(145, 215);
+        const p2Y = (p1 ? p1.yOffset : 114) + randRange(98, 124);
+        const p2 = tryAddPlatform(p2X, p2Y, randRange(145, 195), 2, 'normal');
+        // 第三层刻意往左回错（或大幅右错），形成真正交错层次！
+        const zigLeft = Math.random() < 0.55;
+        const p3X = zigLeft ? p2X - randRange(135, 195) : p2X + randRange(180, 255);
+        const p3Y = p2Y + randRange(104, 128);
+        const p3 = tryAddPlatform(p3X, p3Y, randRange(155, 210), 3, 'normal');
+        const p4X = Math.max(p2X, p3X) + randRange(165, 240);
+        const p4Y = p3Y + randRange(82, 118);
+        const p4 = tryAddPlatform(p4X, p4Y, randRange(160, 220), 4, 'normal');
+        maxClusterX = Math.max(sx, p2 ? p2.x : sx, p3 ? p3.x : sx, p4 ? p4.x : sx);
+      } else if (layoutMode === 'wave') {
+        // 模式 B：高低起伏错落浮岛（1层 -> 2层 -> 3层 -> 降回2层 -> 弹射上4层！）
+        const p1 = tryAddPlatform(sx, randRange(106, 132), randRange(130, 165), 1, 'normal');
+        const p2X = sx + randRange(165, 235);
+        const p2Y = randRange(215, 252);
+        const p2 = tryAddPlatform(p2X, p2Y, randRange(145, 195), 2, Math.random() < 0.35 ? 'spring' : 'normal');
+        const p3X = p2X + randRange(185, 260);
+        const p3Y = randRange(335, 378);
+        const p3 = tryAddPlatform(p3X, p3Y, randRange(160, 215), 3, 'normal');
+        const p4X = p3X + randRange(190, 265);
+        const p4Y = randRange(195, 245); // 刻意落差错开！
+        const p4 = tryAddPlatform(p4X, p4Y, randRange(150, 195), 2, Math.random() < 0.5 ? 'spring' : 'normal');
+        const p5X = p4X + randRange(170, 240);
+        const p5Y = randRange(415, 465);
+        const p5 = tryAddPlatform(p5X, p5Y, randRange(165, 225), 4, 'normal');
+        maxClusterX = Math.max(sx, p2 ? p2.x : sx, p3 ? p3.x : sx, p4 ? p4.x : sx, p5 ? p5.x : sx);
+      } else {
+        // 模式 C：上下双线错位分岔（低空走位 + 高空捷径交错排列）
+        const p1 = tryAddPlatform(sx, randRange(108, 128), randRange(118, 145), 1, Math.random() < 0.55 ? 'spring' : 'normal');
+        const upperX = sx + randRange(130, 195);
+        const upperY = randRange(275, 325);
+        const pUp = tryAddPlatform(upperX, upperY, randRange(165, 220), 3, 'normal');
+        const lowerX = upperX + randRange(115, 175);
+        const lowerY = randRange(140, 178);
+        const pLow = tryAddPlatform(lowerX, lowerY, randRange(150, 195), 1, 'normal');
+        const highX = lowerX + randRange(155, 235);
+        const highY = randRange(395, 455);
+        const pHigh = tryAddPlatform(highX, highY, randRange(165, 225), 4, 'normal');
+        maxClusterX = Math.max(sx, p1 ? p1.x : sx, pUp ? pUp.x : sx, pLow ? pLow.x : sx, pHigh ? pHigh.x : sx);
       }
 
-      sx += Math.round(randRange(460, 640));
+      sx = maxClusterX + Math.round(randRange(320, 520));
     }
+
+    // 4. 在较宽的天空平台上随机布置空中巡逻怪兽（越往后关卡出现率越高！）
+    const skyMobChance = Math.min(0.68, 0.34 + idx * 0.038);
+    platforms.forEach((plat) => {
+      if (plat.kind !== 'normal' || plat.w < 145) return;
+      if (plat.tier === 1 && plat.x < 750) return; // 开局第一个低台保持友好无怪
+      if (Math.random() < skyMobChance) {
+        const mobType = pickRandom(['skySlime', 'skyOrb', 'skyBat']);
+        const patrolRange = Math.max(24, plat.w * 0.34);
+        skyMonsters.push({
+          type: mobType,
+          plat,
+          baseX: plat.x,
+          x: plat.x,
+          yOffset: plat.yOffset,
+          patrolAmp: patrolRange,
+          patrolSpd: randRange(1.8, 2.9),
+          patrolPhase: Math.random() * Math.PI * 2,
+          w: 40,
+          h: mobType === 'skyBat' ? 42 : 40,
+        });
+      }
+    });
 
     level.planets = planets;
     level.platforms = platforms;
+    level.skyMonsters = skyMonsters;
     level.obstacles = obstacles;
   }
 
@@ -1275,6 +1254,7 @@
   let elapsed = 0;
   let worldTime = 0;
   let shakeTimer = 0;
+  let shakeDuration = 0.16;
   let shakePower = 0;
 
   let collectibles = [];
@@ -1587,8 +1567,9 @@
     });
   }
 
-  function triggerShake(power = 7, duration = 0.22) {
-    shakePower = Math.max(shakePower, power);
+  function triggerShake(power = 3.5, duration = 0.15) {
+    shakePower = Math.min(4.5, Math.max(shakePower, power * 0.55));
+    shakeDuration = Math.max(0.08, duration);
     shakeTimer = Math.max(shakeTimer, duration);
   }
 
@@ -1936,6 +1917,9 @@
 
     if (shakeTimer > 0) {
       shakeTimer = Math.max(0, shakeTimer - dt);
+      if (shakeTimer === 0) {
+        shakePower = 0;
+      }
     }
 
     // 进入传送门吸入动画
@@ -2019,8 +2003,7 @@
       }
     } else if (astro.onPlatform) {
       const plat = astro.onPlatform;
-      const bob = Math.sin(worldTime * 2.5 + plat.x * 0.015) * 3;
-      const surfaceY = -plat.yOffset + bob;
+      const surfaceY = -plat.yOffset;
       const halfW = plat.w * 0.5 + 12;
       if (Math.abs(astro.x - plat.x) <= halfW) {
         astro.y = surfaceY;
@@ -2065,8 +2048,7 @@
       // 检测是否从上方落到多层天空浮台（含弹射跳台！）
       if (!astro.onPlanet && astro.vy >= 0) {
         for (const plat of level.platforms || []) {
-          const bob = Math.sin(worldTime * 2.5 + plat.x * 0.015) * 3;
-          const surfaceY = -plat.yOffset + bob;
+          const surfaceY = -plat.yOffset;
           const halfW = plat.w * 0.5 + 12;
           if (
             Math.abs(astro.x - plat.x) <= halfW &&
@@ -2081,7 +2063,6 @@
               astro.coyoteTimer = 0;
               astro.onPlatform = null;
               sfx.skyBounce();
-              triggerShake(4, 0.14);
               spawnParticles(astro.x, surfaceY, 20, '#38bdf8', 210, 4.5, 0.5);
               spawnParticles(astro.x, surfaceY, 12, '#fde047', 170, 4, 0.45);
               addFloatingText(plat.x, surfaceY - 56, '⬆️ 弹射冲天！', '#67e8f9', 1.15);
@@ -2241,7 +2222,6 @@
           astro.boostTimer = Math.max(astro.boostTimer, BOOST_DURATION);
           astro.slowTimer = 0;
           sfx.speedBoost();
-          triggerShake(5, 0.16);
           spawnParticles(item.x, item.y, 22, '#fde047', 210, 5, 0.55);
           spawnParticles(item.x, item.y, 14, '#22d3ee', 180, 4, 0.45);
           addFloatingText(item.x, item.y - 28, '🚀 极速冲刺！速度飙升！', '#fde047', 1.35);
@@ -2322,6 +2302,27 @@
       }
     }
 
+    // === 天空平台巡逻小怪更新与碰撞检测（隐身可无伤穿过！） ===
+    for (const sm of level.skyMonsters || []) {
+      sm.x = sm.baseX + Math.sin(worldTime * sm.patrolSpd + sm.patrolPhase) * sm.patrolAmp;
+      if (astro.stealthTimer > 0) continue;
+      const mLeft = sm.x - sm.w * 0.4;
+      const mRight = sm.x + sm.w * 0.4;
+      const mBottom = -sm.yOffset;
+      const mTop = mBottom - sm.h + 6;
+      const hitSkyMob = aRight > mLeft && aLeft < mRight && aBottom > mTop && aTop < mBottom;
+      if (hitSkyMob) {
+        const mobDmg = Math.max(14, dmg - 4);
+        const label =
+          sm.type === 'skyBat'
+            ? `🦇 被高空飞怪撞到！-${mobDmg}`
+            : sm.type === 'skyOrb'
+            ? `👁️ 被浮台电球怪电到！-${mobDmg}`
+            : `👽 撞到浮台小怪兽！-${mobDmg}`;
+        damageAstro(mobDmg, label);
+      }
+    }
+
     // === 碰撞检测：怪兽抓捕 ===
     const canMonsterCatch =
       monster.waitTimer <= 0 &&
@@ -2352,15 +2353,24 @@
       addFloatingText(level.length, -145, '🌀 冲进传送门啦！', '#67e8f9', 1.4);
     }
 
-    // 摄像机水平 + 垂直高空平滑跟随
+    // 摄像机帧率无关平滑跟随（水平顺滑 + 高空大死区，普通跳跃绝不抖屏！）
     const targetCamX = Math.max(0, Math.min(level.length - stageW * 0.52, astro.x - stageW * 0.36));
-    cameraX += (targetCamX - cameraX) * Math.min(1, dt * 8);
+    const smoothX = 1 - Math.exp(-8.5 * dt);
+    cameraX += (targetCamX - cameraX) * smoothX;
 
-    const targetCamY =
-      astro.y < -stageH * 0.22 ? Math.max(-560, Math.min(0, astro.y + stageH * 0.34)) : 0;
-    cameraY += (targetCamY - cameraY) * Math.min(1, dt * 6.5);
+    // 忽略平台/星球微小上下波动，仅在真正跃上高空（超过 205px）后连续平滑抬升镜头
+    const camRefY = astro.onPlatform
+      ? -astro.onPlatform.yOffset
+      : astro.onPlanet
+      ? -(astro.onPlanet.yOffset + astro.onPlanet.r * 0.86)
+      : astro.y;
+    const skyDeadzone = 205;
+    const targetCamY = camRefY < -skyDeadzone ? Math.max(-520, camRefY + skyDeadzone) : 0;
+    const smoothY = 1 - Math.exp(-(targetCamY < cameraY ? 4.8 : 3.8) * dt);
+    cameraY += (targetCamY - cameraY) * smoothY;
+    if (Math.abs(cameraY) < 0.35 && targetCamY === 0) cameraY = 0;
 
-    // 实时计算怪兽逼近紧张度 (0..1)，驱动配乐节奏、滤镜与红晕氛围！
+    // 实时计算怪兽逼近紧张度（仅用于柔和的屏幕边缘氛围提示，不再干扰背景音乐速度）
     const monsterThreat =
       monster.waitTimer <= 0 &&
       monster.frozenTimer <= 0 &&
@@ -2372,18 +2382,13 @@
       const altitudeEase = Math.max(0.45, 1 - Math.max(0, -astro.y) / 680);
       targetTension = Math.max(0, Math.min(1, (540 - distX) / 435)) * altitudeEase;
     }
-    dangerTension += (targetTension - dangerTension) * Math.min(1, dt * 4.5);
+    dangerTension += (targetTension - dangerTension) * (1 - Math.exp(-4.5 * dt));
 
     updateHud();
     updateSkillButtons();
-    // 动态科幻配乐：实时根据怪兽距离、安全区与加速状态更新
+    // 背景音乐保持稳定原速，仅在安全星球/隐身时略微柔和音色
     const targetMood = astro.onPlanet || astro.stealthTimer > 0 ? 'safe' : 'chase';
-    sfx.setDynamicParams({
-      mood: targetMood,
-      tension: dangerTension,
-      boostActive: astro.boostTimer > 0,
-      levelIdx: currentLevelIdx,
-    });
+    sfx.setDynamicParams({ mood: targetMood });
   }
 
   // === 绘制辅助 ===
@@ -2532,8 +2537,7 @@
     for (const plat of level.platforms || []) {
       const sx = plat.x - cameraX;
       if (sx < -plat.w - 40 || sx > stageW + plat.w + 40) continue;
-      const bob = Math.sin(worldTime * 2.5 + plat.x * 0.015) * 3;
-      const sy = groundY - plat.yOffset + bob;
+      const sy = groundY - plat.yOffset;
       const halfW = plat.w * 0.5;
       const accent = plat.kind === 'spring' ? '#22d3ee' : tierColors[(plat.tier - 1) % tierColors.length];
       const isStanding = astro.onPlatform === plat;
@@ -2594,6 +2598,124 @@
         ctx.textAlign = 'center';
         ctx.fillStyle = accent;
         ctx.fillText(plat.tier === 4 ? '✨ 深空极光路' : '☁️ 高空星桥', sx, sy + 28);
+      }
+      ctx.restore();
+    }
+  }
+
+  // === 绘制天空平台巡逻小怪兽（史莱姆 / 独眼电球 / 太空小翼怪） ===
+  function drawSkyMonsters(level) {
+    for (const sm of level.skyMonsters || []) {
+      const sx = sm.x - cameraX;
+      if (sx < -80 || sx > stageW + 80) continue;
+      const baseY = groundY - sm.yOffset;
+
+      ctx.save();
+      if (sm.type === 'skySlime') {
+        const hop = Math.abs(Math.sin(worldTime * 6 + sm.patrolPhase)) * 5;
+        const cy = baseY - 16 - hop;
+        ctx.fillStyle = '#22c55e';
+        ctx.strokeStyle = '#bbf7d0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(sx, cy, 19, 16, 0, Math.PI, 0);
+        ctx.lineTo(sx + 19, baseY - hop);
+        ctx.lineTo(sx - 19, baseY - hop);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 两只小恶魔角与大眼
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(sx - 11, cy - 12);
+        ctx.lineTo(sx - 15, cy - 22);
+        ctx.lineTo(sx - 5, cy - 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(sx + 11, cy - 12);
+        ctx.lineTo(sx + 15, cy - 22);
+        ctx.lineTo(sx + 5, cy - 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(sx - 6, cy - 2, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx + 6, cy - 2, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(sx - 6, cy - 2, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx + 6, cy - 2, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sm.type === 'skyOrb') {
+        const hover = Math.sin(worldTime * 6 + sm.patrolPhase) * 4;
+        const cy = baseY - 22 + hover;
+        ctx.strokeStyle = '#f472b6';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sx, cy, 20, worldTime * 4, worldTime * 4 + Math.PI * 1.4);
+        ctx.stroke();
+        ctx.fillStyle = '#db2777';
+        ctx.strokeStyle = '#fbcfe8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sx, cy, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(sx, cy, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(sx, cy, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(sx, cy, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // skyBat：紫色太空小翼怪
+        const flap = Math.sin(worldTime * 13 + sm.patrolPhase) * 9;
+        const cy = baseY - 24 + Math.sin(worldTime * 5 + sm.patrolPhase) * 4;
+        ctx.fillStyle = '#a855f7';
+        ctx.strokeStyle = '#e9d5ff';
+        ctx.lineWidth = 1.6;
+        // 左翼
+        ctx.beginPath();
+        ctx.moveTo(sx - 10, cy);
+        ctx.quadraticCurveTo(sx - 26, cy - 16 - flap, sx - 28, cy + 4 - flap * 0.4);
+        ctx.lineTo(sx - 10, cy + 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 右翼
+        ctx.beginPath();
+        ctx.moveTo(sx + 10, cy);
+        ctx.quadraticCurveTo(sx + 26, cy - 16 - flap, sx + 28, cy + 4 - flap * 0.4);
+        ctx.lineTo(sx + 10, cy + 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 身体
+        ctx.fillStyle = '#7e22ce';
+        ctx.beginPath();
+        ctx.arc(sx, cy, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // 发光双眼
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(sx - 4.5, cy - 2, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx + 4.5, cy - 2, 3, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
@@ -3806,10 +3928,18 @@
   // === 主渲染 ===
   function render() {
     const level = LEVELS[currentLevelIdx];
+    // 渲染时对摄像机做整数像素对齐，彻底消除画面细微抖动和像素闪烁
+    const rawCamX = cameraX;
+    const rawCamY = cameraY;
+    cameraX = Math.round(rawCamX);
+    cameraY = Math.round(rawCamY);
+
     ctx.save();
-    if (shakeTimer > 0) {
-      const dx = (Math.random() - 0.5) * shakePower * 2;
-      const dy = (Math.random() - 0.5) * shakePower * 2;
+    if (shakeTimer > 0 && shakePower > 0) {
+      const decay = Math.min(1, shakeTimer / Math.max(0.05, shakeDuration));
+      const amp = shakePower * decay;
+      const dx = Math.sin(worldTime * 68) * amp;
+      const dy = Math.cos(worldTime * 54) * amp * 0.6;
       ctx.translate(dx, dy);
     }
 
@@ -3819,6 +3949,7 @@
     ctx.save();
     ctx.translate(0, -cameraY);
     drawSkyPlatforms(level);
+    drawSkyMonsters(level);
     drawSafePlanets(level);
     drawPortal(level);
     drawObstacles(level);
@@ -3880,6 +4011,8 @@
     }
 
     ctx.restore();
+    cameraX = rawCamX;
+    cameraY = rawCamY;
   }
 
   // === 画布自适应 ===
