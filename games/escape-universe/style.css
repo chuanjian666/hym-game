@@ -354,12 +354,22 @@ body {
 }
 
 .card h1 {
-  margin: 4px 0 14px;
-  font-size: clamp(28px, 4.2vw, 36px);
+  margin: 4px 0 10px;
+  font-size: clamp(26px, 4.2vw, 34px);
   background: linear-gradient(90deg, #67e8f9 0%, #c4b5fd 52%, #f472b6 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+.start-cta-wrap {
+  margin: 2px 0 14px;
+}
+
+.start-primary-btn {
+  min-width: 220px;
+  font-size: 18px;
+  padding: 12px 34px;
 }
 
 .card h2 {
