@@ -398,6 +398,8 @@
     forward: false,
     backward: false,
     duck: false,
+    joyX: 0,
+    joyDuck: false,
     jumpHeld: false,
     jumpBuffer: 0,
     autoRun: false,
@@ -707,9 +709,10 @@
   function updatePlaying(dt) {
     elapsed += dt;
 
-    // 1. 公主操作与移动（支持前后移动，可往回走！）
-    const wantsBackward = input.backward;
-    const wantsForward = !wantsBackward && (input.forward || input.autoRun);
+    // 1. 公主操作与移动（支持键盘按钮 + 移动端虚拟摇杆模拟速度 & 下拉下蹲！）
+    const joyAxis = Math.abs(input.joyX) > 0.01 ? input.joyX : 0;
+    const wantsBackward = joyAxis < -0.01 || (joyAxis === 0 && input.backward);
+    const wantsForward = joyAxis > 0.01 || (joyAxis === 0 && !wantsBackward && (input.forward || input.autoRun));
     const isStunned = princess.stunTimer > 0;
     if (isStunned) {
       princess.stunTimer = Math.max(0, princess.stunTimer - dt);
@@ -722,24 +725,25 @@
     }
 
     const wasDucking = princess.ducking;
-    princess.ducking = input.duck && princess.onGround && !isStunned;
+    princess.ducking = (input.duck || input.joyDuck) && princess.onGround && !isStunned;
     if (princess.ducking && !wasDucking) {
       sfx.duck();
     }
 
     let moveSpeed = 0;
+    const speedMag = joyAxis !== 0 ? Math.abs(joyAxis) : 1;
     if (isStunned) {
       moveSpeed = -55 * princess.facing; // 被绊一下小退半步，趣味感强
       princess.running = false;
       princess.expression = 'ouch';
     } else if (wantsBackward) {
-      moveSpeed = -(princess.ducking ? PRINCESS_SPEED * 0.86 : PRINCESS_SPEED);
+      moveSpeed = -(princess.ducking ? PRINCESS_SPEED * 0.86 : PRINCESS_SPEED) * speedMag;
       princess.facing = -1;
       princess.running = true;
       princess.expression = 'happy';
     } else if (wantsForward) {
       // 下蹲滑行稍慢一点点，但依旧可以前进躲过横梁
-      moveSpeed = princess.ducking ? PRINCESS_SPEED * 0.86 : PRINCESS_SPEED;
+      moveSpeed = (princess.ducking ? PRINCESS_SPEED * 0.86 : PRINCESS_SPEED) * speedMag;
       princess.facing = 1;
       princess.running = true;
       princess.expression = 'happy';
@@ -2504,6 +2508,88 @@
   btnMagic.addEventListener('pointerup', () => btnMagic.classList.remove('active'));
   btnMagic.addEventListener('pointercancel', () => btnMagic.classList.remove('active'));
   btnMagic.addEventListener('pointerleave', () => btnMagic.classList.remove('active'));
+
+  // === 移动端虚拟摇杆控制器（左右平滑移动 + 下拉下蹲） ===
+  const joystickZone = document.getElementById('joystickZone');
+  const joystickBase = document.getElementById('joystickBase');
+  const joystickKnob = document.getElementById('joystickKnob');
+  if (joystickZone && joystickBase && joystickKnob) {
+    let joyPointerId = null;
+    let joyCenterX = 0;
+    let joyCenterY = 0;
+    let joyMaxR = 38;
+
+    const resetJoystick = () => {
+      joyPointerId = null;
+      input.joyX = 0;
+      input.joyDuck = false;
+      joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+      joystickBase.classList.remove('active', 'dir-left', 'dir-right', 'dir-down');
+    };
+
+    const updateJoystick = (clientX, clientY) => {
+      const dx = clientX - joyCenterX;
+      const dy = clientY - joyCenterY;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(dist, joyMaxR);
+      const ang = Math.atan2(dy, dx);
+      const kx = Math.cos(ang) * clamped;
+      const ky = Math.sin(ang) * clamped;
+      joystickKnob.style.transform = `translate3d(${kx.toFixed(1)}px, ${ky.toFixed(1)}px, 0)`;
+
+      const normX = kx / joyMaxR;
+      const normY = ky / joyMaxR;
+      const deadzone = 0.16;
+
+      if (Math.abs(normX) > deadzone) {
+        const mag = Math.min(1, (Math.abs(normX) - deadzone) / (0.58 - deadzone));
+        input.joyX = Math.sign(normX) * (0.35 + mag * 0.65);
+      } else {
+        input.joyX = 0;
+      }
+
+      const wantsDuck = normY > 0.5 && normY > Math.abs(normX) * 0.72;
+      input.joyDuck = wantsDuck;
+
+      joystickBase.classList.toggle('dir-left', input.joyX < -0.05 && !wantsDuck);
+      joystickBase.classList.toggle('dir-right', input.joyX > 0.05 && !wantsDuck);
+      joystickBase.classList.toggle('dir-down', wantsDuck);
+    };
+
+    joystickZone.addEventListener('pointerdown', (e) => {
+      if (joyPointerId !== null) return;
+      e.preventDefault();
+      sfx.unlock();
+      joyPointerId = e.pointerId;
+      if (joystickZone.setPointerCapture) {
+        try {
+          joystickZone.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+      const rect = joystickBase.getBoundingClientRect();
+      joyCenterX = rect.left + rect.width / 2;
+      joyCenterY = rect.top + rect.height / 2;
+      joyMaxR = Math.max(30, rect.width * 0.34);
+      joystickBase.classList.add('active');
+      updateJoystick(e.clientX, e.clientY);
+    });
+
+    joystickZone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      e.preventDefault();
+      updateJoystick(e.clientX, e.clientY);
+    });
+
+    const releaseJoy = (e) => {
+      if (e.pointerId !== undefined && e.pointerId !== joyPointerId) return;
+      resetJoystick();
+    };
+    joystickZone.addEventListener('pointerup', releaseJoy);
+    joystickZone.addEventListener('pointercancel', releaseJoy);
+    joystickZone.addEventListener('lostpointercapture', releaseJoy);
+    joystickZone.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('blur', resetJoystick);
+  }
 
   window.addEventListener('keydown', (e) => {
     if (e.code === 'ArrowRight' || e.code === 'KeyD') {

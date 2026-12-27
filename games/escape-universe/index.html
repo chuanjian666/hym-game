@@ -109,9 +109,19 @@
       </section>
     </main>
 
-    <!-- 底部操作区（键鼠/触屏全支持） -->
+    <!-- 底部操作区（桌面端键盘按钮 / 移动端虚拟摇杆 + 圆形街机按键） -->
     <footer id="controls">
       <div class="controls-left">
+        <!-- 移动端专属虚拟摇杆（左推后退 / 右推前进 / 下拉下蹲） -->
+        <div class="joystick-zone" id="joystickZone" aria-label="虚拟摇杆：左右移动，下拉下蹲">
+          <div class="joystick-base" id="joystickBase">
+            <span class="joy-dir joy-left">◀</span>
+            <span class="joy-dir joy-right">▶</span>
+            <span class="joy-dir joy-down">▼蹲</span>
+            <div class="joystick-knob" id="joystickKnob"></div>
+          </div>
+        </div>
+
         <button class="ctrl-btn backward-btn" id="btnBackward" data-action="backward" type="button">
           <span class="ctrl-icon">⬅</span>
           <span class="ctrl-text">后退</span>
@@ -125,11 +135,11 @@
       </div>
 
       <div class="controls-center">
-        <label class="auto-run-toggle" title="开启后宇航员会自动往前冲，按住后退可随时往回走">
+        <label class="auto-run-toggle" title="开启后宇航员会自动往前冲，摇杆左拉可随时往回走">
           <input type="checkbox" id="autoRunCheck" />
           <span>自动前进</span>
         </label>
-        <span class="mobile-gesture-hint">👆 轻触画面也能跳</span>
+        <span class="mobile-gesture-hint">🕹️ 摇杆移动 · 下拉蹲</span>
       </div>
 
       <div class="controls-right">

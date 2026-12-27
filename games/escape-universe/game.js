@@ -44,6 +44,9 @@
   const stealthText = document.getElementById('stealthText');
   const stealthSub = document.getElementById('stealthSub');
   const autoRunCheck = document.getElementById('autoRunCheck');
+  const joystickZone = document.getElementById('joystickZone');
+  const joystickBase = document.getElementById('joystickBase');
+  const joystickKnob = document.getElementById('joystickKnob');
 
   // === 核心游戏参数（严格遵循小朋友设计） ===
   const ASTRO_SPEED = 325;         // 宇航员移动速度 (px/s)
@@ -1352,6 +1355,8 @@
     backward: false,
     duck: false,
     autoRun: false,
+    joyX: 0, // 虚拟摇杆水平模拟轴 (-1..+1)
+    joyDuck: false, // 虚拟摇杆下拉下蹲
     jumpBuffer: 0,
   };
 
@@ -2125,18 +2130,20 @@
       (astro.slowTimer > 0 ? 0.58 : 1) *
       (astro.boostTimer > 0 ? BOOST_SPEED_MULT : 1) *
       (astro.sizeMode === 'mini' ? 1.12 : 1);
-    let moveDir = 0;
-    if (input.backward) {
-      moveDir = -1;
+    let moveAxis = 0;
+    if (Math.abs(input.joyX) > 0.01) {
+      moveAxis = input.joyX;
+    } else if (input.backward) {
+      moveAxis = -1;
     } else if (input.forward || input.autoRun) {
-      moveDir = 1;
+      moveAxis = 1;
     }
 
-    const targetVx = moveDir * ASTRO_SPEED * speedFactor;
+    const targetVx = moveAxis * ASTRO_SPEED * speedFactor;
     astro.vx += (targetVx - astro.vx) * Math.min(1, dt * 14);
-    if (Math.abs(moveDir) > 0) {
-      astro.facing = moveDir;
-      astro.runPhase += dt * 11 * speedFactor;
+    if (Math.abs(moveAxis) > 0.08) {
+      astro.facing = moveAxis > 0 ? 1 : -1;
+      astro.runPhase += dt * 11 * speedFactor * Math.min(1, Math.abs(moveAxis) + 0.25);
     }
 
     // 极速冲刺粒子尾焰
@@ -2152,9 +2159,9 @@
       );
     }
 
-    // 下蹲（仅在地面、星球或天空浮台上有效）
+    // 下蹲（仅在地面、星球或天空浮台上有效；支持虚拟摇杆下拉下蹲）
     const onSurface = astro.y >= -0.5 || astro.onPlanet !== null || astro.onPlatform !== null;
-    astro.ducking = input.duck && onSurface;
+    astro.ducking = (input.duck || input.joyDuck) && onSurface;
 
     const prevY = astro.y;
     astro.x = Math.max(60, Math.min(level.length + 40, astro.x + astro.vx * dt));
@@ -4500,6 +4507,11 @@
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       sfx.unlock();
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate(10);
+        } catch (_) {}
+      }
       btn.classList.add('active');
       onTap();
     });
@@ -4508,6 +4520,90 @@
     btn.addEventListener('pointerleave', clear);
     btn.addEventListener('pointercancel', clear);
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // === 移动端虚拟摇杆控制器（支持模拟速度、下拉下蹲与多点触控隔离） ===
+  if (joystickZone && joystickBase && joystickKnob) {
+    let joyPointerId = null;
+    let joyCenterX = 0;
+    let joyCenterY = 0;
+    let joyMaxR = 38;
+
+    const resetJoystick = () => {
+      joyPointerId = null;
+      input.joyX = 0;
+      input.joyDuck = false;
+      joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+      joystickBase.classList.remove('active', 'dir-left', 'dir-right', 'dir-down');
+    };
+
+    const updateJoystick = (clientX, clientY) => {
+      const dx = clientX - joyCenterX;
+      const dy = clientY - joyCenterY;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(dist, joyMaxR);
+      const ang = Math.atan2(dy, dx);
+      const kx = Math.cos(ang) * clamped;
+      const ky = Math.sin(ang) * clamped;
+      joystickKnob.style.transform = `translate3d(${kx.toFixed(1)}px, ${ky.toFixed(1)}px, 0)`;
+
+      const normX = kx / joyMaxR;
+      const normY = ky / joyMaxR;
+      const deadzone = 0.16;
+
+      // 水平模拟速度：推过 58% 即可满速奔跑，轻推可精细微调落点！
+      if (Math.abs(normX) > deadzone) {
+        const mag = Math.min(1, (Math.abs(normX) - deadzone) / (0.58 - deadzone));
+        input.joyX = Math.sign(normX) * (0.35 + mag * 0.65);
+      } else {
+        input.joyX = 0;
+      }
+
+      // 下拉摇杆流畅触发下蹲
+      const wantsDuck = normY > 0.5 && normY > Math.abs(normX) * 0.72;
+      if (wantsDuck && !input.joyDuck) {
+        sfx.duck();
+      }
+      input.joyDuck = wantsDuck;
+
+      joystickBase.classList.toggle('dir-left', input.joyX < -0.05 && !wantsDuck);
+      joystickBase.classList.toggle('dir-right', input.joyX > 0.05 && !wantsDuck);
+      joystickBase.classList.toggle('dir-down', wantsDuck);
+    };
+
+    joystickZone.addEventListener('pointerdown', (e) => {
+      if (joyPointerId !== null) return;
+      e.preventDefault();
+      sfx.unlock();
+      joyPointerId = e.pointerId;
+      if (joystickZone.setPointerCapture) {
+        try {
+          joystickZone.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+      const rect = joystickBase.getBoundingClientRect();
+      joyCenterX = rect.left + rect.width / 2;
+      joyCenterY = rect.top + rect.height / 2;
+      joyMaxR = Math.max(30, rect.width * 0.34);
+      joystickBase.classList.add('active');
+      updateJoystick(e.clientX, e.clientY);
+    });
+
+    joystickZone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      e.preventDefault();
+      updateJoystick(e.clientX, e.clientY);
+    });
+
+    const releaseJoy = (e) => {
+      if (e.pointerId !== undefined && e.pointerId !== joyPointerId) return;
+      resetJoystick();
+    };
+    joystickZone.addEventListener('pointerup', releaseJoy);
+    joystickZone.addEventListener('pointercancel', releaseJoy);
+    joystickZone.addEventListener('lostpointercapture', releaseJoy);
+    joystickZone.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('blur', resetJoystick);
   }
 
   // 移动端轻触/滑动画布也能直观跳跃或下蹲

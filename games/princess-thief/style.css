@@ -569,6 +569,116 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
+}
+
+.mobile-gesture-hint {
+  display: none;
+  font-size: 10px;
+  font-weight: 700;
+  color: #b82167;
+  white-space: nowrap;
+}
+
+/* 移动端虚拟摇杆（桌面端隐藏） */
+.joystick-zone {
+  display: none;
+  position: relative;
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.joystick-base {
+  position: relative;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 240, 247, 0.92) 0%, rgba(255, 214, 235, 0.9) 78%);
+  border: 2.5px solid #ff8ec3;
+  box-shadow: inset 0 0 18px rgba(242, 84, 155, 0.18), 0 6px 18px rgba(217, 59, 131, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.joystick-base.active {
+  border-color: #e63989;
+  box-shadow: inset 0 0 22px rgba(242, 84, 155, 0.28), 0 0 16px rgba(242, 84, 155, 0.35);
+}
+
+.joystick-base.dir-left {
+  border-color: #ea580c;
+}
+
+.joystick-base.dir-down {
+  border-color: #9333ea;
+}
+
+.joy-dir {
+  position: absolute;
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(184, 33, 103, 0.55);
+  pointer-events: none;
+}
+
+.joy-left {
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.joy-right {
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.joy-down {
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+}
+
+.joystick-base.dir-left .joy-left {
+  color: #ea580c;
+  transform: translateY(-50%) scale(1.2);
+}
+
+.joystick-base.dir-right .joy-right {
+  color: #e63989;
+  transform: translateY(-50%) scale(1.2);
+}
+
+.joystick-base.dir-down .joy-down {
+  color: #7e22ce;
+  transform: translateX(-50%) scale(1.18);
+}
+
+.joystick-knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe6f2 0%, #ff5ca8 48%, #d93b83 100%);
+  border: 2.5px solid #fff;
+  box-shadow: 0 5px 14px rgba(217, 59, 131, 0.45);
+  pointer-events: none;
+  will-change: transform;
+  transition: transform 0.08s ease-out;
+}
+
+.joystick-base.active .joystick-knob {
+  transition: none;
+}
+
+.joystick-base.dir-left .joystick-knob {
+  background: radial-gradient(circle at 35% 30%, #ffedd5 0%, #fb923c 50%, #ea580c 100%);
+}
+
+.joystick-base.dir-down .joystick-knob {
+  background: radial-gradient(circle at 35% 30%, #f3e8ff 0%, #a855f7 50%, #7e22ce 100%);
 }
 
 .auto-run-toggle {
@@ -823,67 +933,206 @@ body {
     font-size: 16px;
   }
 
-  /* 移动端底部手柄：自动奔跑放顶条，下方 5 个大按钮等宽不溢出！ */
+  /* 移动端竖屏：左侧皇家虚拟摇杆 + 右侧圆形街机按键弧线 */
   #controls {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 6px;
-    padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+    touch-action: none;
   }
 
-  .controls-center {
-    grid-column: 1 / -1;
-    order: -1;
+  .controls-left {
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
-  .controls-left,
-  .controls-right {
-    display: contents;
+  .joystick-zone {
+    display: flex;
   }
 
-  .ctrl-btn,
-  .magic-btn,
+  .backward-btn,
   .forward-btn,
-  .backward-btn {
-    min-width: 0;
-    width: 100%;
-    height: 58px;
-    padding: 4px 2px;
-    border-radius: 14px;
-  }
-
-  .ctrl-icon {
-    font-size: 19px;
-  }
-
-  .ctrl-text {
-    font-size: 12px;
-  }
-
-  .ctrl-btn kbd {
+  .duck-btn {
     display: none;
   }
 
+  .controls-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mobile-gesture-hint {
+    display: inline-block;
+  }
+
   .auto-run-toggle {
-    font-size: 12px;
-    padding: 4px 12px;
+    font-size: 11px;
+    padding: 4px 8px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .controls-right {
+    position: relative;
+    display: block;
+    width: 138px;
+    height: 116px;
+    flex-shrink: 0;
+  }
+
+  .controls-right .ctrl-btn,
+  .controls-right .magic-btn {
+    position: absolute;
+    min-width: 0;
+    padding: 0;
+    border-radius: 50%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+  }
+
+  .controls-right .ctrl-btn kbd {
+    display: none;
+  }
+
+  .controls-right .jump-btn {
+    width: 78px;
+    height: 78px;
+    right: 0;
+    bottom: 2px;
+    border: 2.5px solid rgba(255, 255, 255, 0.65);
+  }
+
+  .controls-right .jump-btn .ctrl-icon {
+    font-size: 24px;
+  }
+
+  .controls-right .jump-btn .ctrl-text {
+    font-size: 13px;
+  }
+
+  .controls-right .magic-btn {
+    width: 60px;
+    height: 60px;
+    left: 2px;
+    top: 4px;
+    border: 2px solid rgba(255, 255, 255, 0.65);
+  }
+
+  .controls-right .magic-btn .ctrl-icon {
+    font-size: 20px;
+  }
+
+  .controls-right .magic-btn .ctrl-text {
+    font-size: 11px;
   }
 }
 
-@media (max-height: 460px) and (orientation: landscape) {
+@media (max-height: 500px) and (orientation: landscape) {
+  #app {
+    position: relative;
+  }
+
   #hud {
     padding: 4px 12px;
   }
 
   #controls {
-    padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 0 16px calc(10px + env(safe-area-inset-bottom));
+    background: transparent;
+    backdrop-filter: none;
+    border-top: none;
+    pointer-events: none;
+    z-index: 15;
   }
 
-  .ctrl-btn {
-    height: 50px;
+  .controls-left,
+  .controls-center,
+  .controls-right {
+    pointer-events: auto;
   }
 
-  .ctrl-btn kbd {
+  .joystick-zone {
+    display: flex;
+    opacity: 0.88;
+  }
+
+  .joystick-base {
+    width: 102px;
+    height: 102px;
+  }
+
+  .joystick-knob {
+    width: 42px;
+    height: 42px;
+  }
+
+  .backward-btn,
+  .forward-btn,
+  .duck-btn {
     display: none;
+  }
+
+  .controls-center {
+    flex: 0;
+    margin-bottom: 4px;
+    opacity: 0.85;
+  }
+
+  .mobile-gesture-hint {
+    display: none;
+  }
+
+  .controls-right {
+    position: relative;
+    display: block;
+    width: 126px;
+    height: 106px;
+    opacity: 0.9;
+  }
+
+  .controls-right .ctrl-btn,
+  .controls-right .magic-btn {
+    position: absolute;
+    min-width: 0;
+    padding: 0;
+    border-radius: 50%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .controls-right .ctrl-btn kbd {
+    display: none;
+  }
+
+  .controls-right .jump-btn {
+    width: 68px;
+    height: 68px;
+    right: 0;
+    bottom: 0;
+  }
+
+  .controls-right .magic-btn {
+    width: 54px;
+    height: 54px;
+    left: 0;
+    top: 4px;
   }
 }

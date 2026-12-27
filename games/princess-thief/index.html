@@ -49,6 +49,10 @@
         <div class="card start-card">
           <div class="card-badge">👑 童话闯关跑酷 🏰</div>
           <h1>公主与小偷</h1>
+          <div style="margin: 2px 0 12px;">
+            <button class="primary-btn" id="startBtn">开始闯关 ▶</button>
+          </div>
+          <div class="level-select" id="levelSelect" aria-label="选择关卡"></div>
           <div class="char-preview">
             <div class="preview-item">
               <span class="preview-emoji">👸</span>
@@ -63,12 +67,10 @@
             </div>
           </div>
           <ul class="rules-list">
-            <li>按住 <strong>前进 / 后退</strong>（→ / ←）可前后灵活移动，公主先出发，<strong>小偷等 3 秒</strong>再追！</li>
-            <li>遇到<strong>栏杆、高栏杆、水坑</strong>点 <strong>跳跃</strong>；遇到<strong>树枝、横梁、小鸟</strong>按住 <strong>下蹲</strong>，<strong>碰到障碍物会掉血</strong>（吃 💖 爱心可回血）！</li>
+            <li>按住 <strong>前进 / 后退</strong>（→ / ←）或滑动手机<strong>虚拟摇杆</strong>可前后灵活移动，公主先出发，<strong>小偷等 3 秒</strong>再追！</li>
+            <li>遇到<strong>栏杆、高栏杆、水坑</strong>点 <strong>跳跃</strong>；遇到<strong>树枝、横梁、小鸟</strong>按住 <strong>下蹲</strong>（手机下拉摇杆），<strong>碰到障碍物会掉血</strong>（吃 💖 爱心可回血）！</li>
             <li>公主点 <strong>🪄 魔法</strong>（E）让<strong>小偷退两步</strong>；小心<strong>小偷会紫烟传送</strong>哦！</li>
           </ul>
-          <div class="level-select" id="levelSelect" aria-label="选择关卡"></div>
-          <button class="primary-btn" id="startBtn">开始闯关 ▶</button>
         </div>
       </section>
 
@@ -91,9 +93,17 @@
       </section>
     </main>
 
-    <!-- 底部操作按键（支持前后移动、下蹲、跳跃、魔法，触屏/鼠标/键盘均支持） -->
+    <!-- 底部操作按键（桌面端键盘按钮 / 移动端虚拟摇杆 + 圆形街机按键） -->
     <footer id="controls">
       <div class="controls-left">
+        <div class="joystick-zone" id="joystickZone" aria-label="虚拟摇杆：左右移动，下拉下蹲">
+          <div class="joystick-base" id="joystickBase">
+            <span class="joy-dir joy-left">◀</span>
+            <span class="joy-dir joy-right">▶</span>
+            <span class="joy-dir joy-down">▼蹲</span>
+            <div class="joystick-knob" id="joystickKnob"></div>
+          </div>
+        </div>
         <button class="ctrl-btn backward-btn" id="btnBackward" data-action="backward">
           <span class="ctrl-icon">⬅</span>
           <span class="ctrl-text">后退</span>
@@ -106,10 +116,11 @@
         </button>
       </div>
       <div class="controls-center">
-        <label class="auto-run-toggle" title="开启后公主会自动往前跑，按住后退可随时往回走">
+        <label class="auto-run-toggle" title="开启后公主会自动往前跑，摇杆左拉可随时往回走">
           <input type="checkbox" id="autoRunCheck" />
           <span>自动奔跑</span>
         </label>
+        <span class="mobile-gesture-hint">🕹️ 摇杆移动 · 下拉蹲</span>
       </div>
       <div class="controls-right">
         <button class="ctrl-btn duck-btn" id="btnDuck" data-action="duck">
