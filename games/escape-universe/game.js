@@ -70,106 +70,172 @@
   const COYOTE_TIME = 0.14;
   const JUMP_BUFFER_TIME = 0.15;
 
-  // === 3 首节奏清晰的科幻背景音乐曲库（稳定恒速播放，和谐耐听） ===
+  // === 音符 MIDI 转频率工具 ===
+  const midiToHz = (n) => 440 * Math.pow(2, (n - 69) / 12);
+
+  // === 3 首超级玛丽风格强节奏 × 逃离宇宙科幻主题曲（每首完整 8 小节 128 步，切分跳跃 + 行走弹性低音 + 反拍和弦切音） ===
   const BGM_TRACKS = [
     {
-      id: 'interstellar',
-      label: '🎵 1·星际脉动',
-      title: '🌌 星际脉动（梦幻脉冲电音）',
-      baseBpm: 118,
-      kickSteps: [0, 4, 8, 12],
+      id: 'space-mario',
+      label: '🍄 1·星际马里奥',
+      title: '🍄 星际马里奥（经典跳跃切分 × 太空漫步）',
+      baseBpm: 144,
+      leadWave: 'square',
+      harmWave: 'triangle',
+      kickSteps: [0, 8],
       snareSteps: [4, 12],
       hatSteps: [2, 6, 10, 14],
-      bassSteps: [0, 2, 4, 6, 8, 10, 12, 14],
-      bassRoots: [110.0, 87.31, 130.81, 98.0], // Am -> F -> C -> G
-      padChords: [
-        [220.0, 261.63, 329.63, 440.0],
-        [174.61, 220.0, 261.63, 349.23],
-        [196.0, 261.63, 329.63, 392.0],
-        [196.0, 246.94, 293.66, 392.0],
-      ],
-      arps: [
-        [440.0, 523.25, 659.25, 523.25, 440.0, 659.25, 783.99, 659.25],
-        [349.23, 440.0, 523.25, 440.0, 349.23, 523.25, 659.25, 523.25],
-        [392.0, 523.25, 659.25, 523.25, 392.0, 659.25, 783.99, 659.25],
-        [392.0, 493.88, 587.33, 493.88, 392.0, 587.33, 659.25, 587.33],
-      ],
-      // 4 小节严格同调旋律（A 自然小调 / C 大调，绝不跑调）
+      stabSteps: [2, 6, 10, 14],
+      // 8 小节 C 大调欢快星际切分旋律（含丰富跳音与马里奥式切分停顿！）
       leadBars: [
-        [659.25, 0, 587.33, 0, 523.25, 0, 493.88, 0, 440.0, 0, 523.25, 0, 659.25, 0, 0, 0],
-        [698.46, 0, 659.25, 0, 523.25, 0, 440.0, 0, 523.25, 0, 659.25, 0, 523.25, 0, 0, 0],
-        [783.99, 0, 659.25, 0, 587.33, 0, 523.25, 0, 659.25, 0, 783.99, 0, 659.25, 0, 0, 0],
-        [587.33, 0, 659.25, 0, 587.33, 0, 493.88, 0, 392.0, 0, 493.88, 0, 587.33, 0, 0, 0],
+        [76, 0, 76, 0, 0, 76, 0, 72, 79, 0, 0, 76, 84, 0, 79, 0], // C: E-E _ E _ C | G _ _ E C6 _ G
+        [77, 0, 74, 0, 0, 79, 0, 77, 74, 0, 79, 0, 83, 0, 79, 0], // G7: F-D _ G _ F | D _ G _ B _ G
+        [81, 0, 76, 0, 0, 79, 0, 76, 72, 0, 74, 76, 0, 72, 69, 0], // Am: A-E _ G _ E | C _ D E _ C A
+        [77, 0, 77, 0, 76, 0, 74, 0, 79, 0, 81, 0, 79, 0, 0, 0],  // F->G: F-F E-D | G _ A _ G
+        [84, 0, 79, 0, 0, 76, 0, 72, 74, 0, 76, 79, 0, 81, 79, 0], // C: C6-G _ E _ C | D _ E G _ A G
+        [81, 0, 84, 0, 0, 81, 0, 77, 79, 0, 76, 0, 72, 0, 76, 0], // F->C: A-C6 _ A _ F | G _ E _ C _ E
+        [74, 0, 77, 0, 81, 0, 77, 0, 79, 0, 83, 0, 86, 0, 83, 0], // Dm->G7: D-F A-F | G-B D6-B
+        [84, 0, 0, 79, 84, 0, 79, 0, 76, 74, 72, 0, 74, 0, 79, 0], // C->G7 回旋收尾！
       ],
-      leadWave: 'triangle',
-      bassWave: 'sawtooth',
-      arpWave: 'triangle',
+      // 8 小节和声伴奏（与主旋律三度/六度辉映）
+      harmBars: [
+        [72, 0, 72, 0, 0, 72, 0, 67, 76, 0, 0, 72, 79, 0, 76, 0],
+        [74, 0, 71, 0, 0, 74, 0, 71, 71, 0, 74, 0, 79, 0, 74, 0],
+        [76, 0, 72, 0, 0, 76, 0, 72, 69, 0, 71, 72, 0, 69, 64, 0],
+        [72, 0, 72, 0, 72, 0, 71, 0, 74, 0, 77, 0, 74, 0, 0, 0],
+        [79, 0, 76, 0, 0, 72, 0, 67, 71, 0, 72, 76, 0, 77, 76, 0],
+        [77, 0, 81, 0, 0, 77, 0, 72, 76, 0, 72, 0, 67, 0, 72, 0],
+        [69, 0, 74, 0, 77, 0, 74, 0, 74, 0, 79, 0, 83, 0, 79, 0],
+        [79, 0, 0, 76, 79, 0, 76, 0, 72, 71, 67, 0, 71, 0, 74, 0],
+      ],
+      // 8 小节弹性行走三角波贝斯（每小节 8 个八分音符，自带马里奥跳跃感！）
+      bassBars: [
+        [48, 55, 60, 55, 52, 55, 60, 55],
+        [55, 59, 62, 59, 53, 55, 59, 55],
+        [57, 60, 64, 60, 52, 57, 60, 55],
+        [53, 57, 60, 57, 55, 59, 62, 59],
+        [48, 52, 55, 60, 52, 55, 60, 55],
+        [53, 57, 60, 57, 48, 52, 55, 52],
+        [50, 53, 57, 53, 55, 59, 62, 59],
+        [48, 55, 60, 52, 55, 57, 59, 55],
+      ],
+      // 反拍清脆切音和弦
+      stabs: [
+        [60, 64, 67],
+        [59, 62, 67],
+        [57, 60, 64],
+        [57, 60, 65],
+        [60, 64, 67],
+        [57, 60, 65],
+        [57, 62, 65],
+        [59, 62, 67],
+      ],
     },
     {
-      id: 'cyberchase',
-      label: '⚡ 2·赛博追击',
-      title: '⚡ 赛博追击（高能节奏电音）',
-      baseBpm: 126,
-      kickSteps: [0, 4, 8, 10, 12],
+      id: 'galaxy-dash',
+      label: '🌟 2·银河疾走',
+      title: '🌟 银河疾走（无敌星疾速冲刺 × 宇宙追逃）',
+      baseBpm: 156,
+      leadWave: 'square',
+      harmWave: 'square',
+      kickSteps: [0, 6, 8, 14],
       snareSteps: [4, 12],
       hatSteps: [0, 2, 4, 6, 8, 10, 12, 14],
-      bassSteps: [0, 2, 3, 4, 6, 8, 10, 11, 12, 14],
-      bassRoots: [146.83, 116.54, 130.81, 110.0], // Dm -> Bb -> C -> Am
-      padChords: [
-        [293.66, 349.23, 440.0],
-        [233.08, 293.66, 349.23],
-        [261.63, 329.63, 392.0],
-        [220.0, 261.63, 329.63],
-      ],
-      arps: [
-        [587.33, 698.46, 880.0, 698.46, 587.33, 880.0, 1046.5, 880.0],
-        [466.16, 587.33, 698.46, 587.33, 466.16, 698.46, 880.0, 698.46],
-        [523.25, 659.25, 783.99, 659.25, 523.25, 783.99, 987.77, 783.99],
-        [440.0, 523.25, 659.25, 523.25, 440.0, 659.25, 880.0, 659.25],
-      ],
-      // 4 小节 D 小调同调高能旋律
+      stabSteps: [2, 6, 10, 14],
+      // 8 小节 G 大调高能疾驰旋律（马里奥无敌星/空中竞速关那种停不下来的冲刺感！）
       leadBars: [
-        [880.0, 0, 880.0, 783.99, 698.46, 0, 587.33, 0, 698.46, 0, 783.99, 0, 880.0, 0, 0, 0],
-        [932.33, 0, 880.0, 783.99, 698.46, 0, 587.33, 0, 698.46, 0, 880.0, 0, 698.46, 0, 0, 0],
-        [783.99, 0, 783.99, 698.46, 659.25, 0, 523.25, 0, 659.25, 0, 783.99, 0, 1046.5, 0, 0, 0],
-        [880.0, 0, 783.99, 0, 698.46, 0, 659.25, 0, 587.33, 0, 659.25, 0, 587.33, 0, 0, 0],
+        [79, 0, 79, 0, 83, 0, 79, 0, 86, 0, 83, 0, 79, 83, 86, 0], // G: G-G B-G | D6-B G B D6
+        [78, 0, 78, 0, 81, 0, 78, 0, 86, 0, 81, 0, 78, 81, 86, 0], // D: F#-F# A-F# | D6-A F# A D6
+        [76, 0, 79, 0, 83, 0, 79, 0, 88, 0, 86, 0, 83, 0, 79, 0], // Em: E-G B-G | E6-D6 B-G
+        [81, 0, 79, 0, 78, 0, 74, 0, 78, 0, 81, 0, 86, 0, 0, 0],  // D7: A-G F#-D | F#-A D6
+        [84, 0, 84, 0, 83, 0, 79, 0, 84, 0, 88, 0, 86, 0, 84, 0], // C: C6-C6 B-G | C6-E6 D6-C6
+        [83, 0, 79, 0, 74, 0, 79, 0, 83, 0, 86, 0, 83, 0, 79, 0], // G: B-G D-G | B-D6 B-G
+        [81, 0, 84, 0, 81, 0, 79, 0, 78, 0, 81, 0, 84, 0, 81, 0], // Am->D7
+        [86, 0, 0, 83, 86, 0, 83, 0, 79, 81, 83, 86, 88, 0, 86, 0], // 冲刺跃迁回旋！
       ],
-      leadWave: 'triangle',
-      bassWave: 'sawtooth',
-      arpWave: 'triangle',
+      harmBars: [
+        [74, 0, 74, 0, 79, 0, 74, 0, 83, 0, 79, 0, 74, 79, 83, 0],
+        [74, 0, 74, 0, 78, 0, 74, 0, 81, 0, 78, 0, 74, 78, 81, 0],
+        [71, 0, 76, 0, 79, 0, 76, 0, 83, 0, 79, 0, 76, 0, 71, 0],
+        [78, 0, 74, 0, 74, 0, 69, 0, 74, 0, 78, 0, 81, 0, 0, 0],
+        [79, 0, 79, 0, 76, 0, 72, 0, 79, 0, 84, 0, 79, 0, 76, 0],
+        [79, 0, 74, 0, 71, 0, 74, 0, 79, 0, 83, 0, 79, 0, 74, 0],
+        [76, 0, 79, 0, 76, 0, 72, 0, 74, 0, 78, 0, 81, 0, 78, 0],
+        [83, 0, 0, 79, 83, 0, 79, 0, 74, 76, 79, 83, 84, 0, 81, 0],
+      ],
+      bassBars: [
+        [55, 62, 59, 62, 55, 62, 67, 62],
+        [50, 57, 54, 57, 50, 57, 62, 57],
+        [52, 59, 55, 59, 52, 59, 64, 59],
+        [50, 54, 57, 62, 57, 54, 52, 50],
+        [48, 55, 52, 55, 48, 55, 60, 55],
+        [55, 62, 59, 62, 55, 59, 62, 59],
+        [57, 60, 64, 60, 50, 54, 57, 62],
+        [55, 59, 62, 55, 50, 54, 57, 62],
+      ],
+      stabs: [
+        [62, 67, 71],
+        [62, 66, 69],
+        [64, 67, 71],
+        [62, 66, 69],
+        [60, 64, 67],
+        [62, 67, 71],
+        [60, 64, 69],
+        [62, 66, 69],
+      ],
     },
     {
-      id: 'arcade',
-      label: '🛸 3·星舰律动',
-      title: '🛸 星舰律动（复古芯片放克）',
-      baseBpm: 120,
-      kickSteps: [0, 4, 8, 12],
-      snareSteps: [4, 12],
-      hatSteps: [2, 6, 10, 14],
-      bassSteps: [0, 2, 4, 7, 8, 10, 12, 14],
-      bassRoots: [130.81, 98.0, 110.0, 87.31], // C -> G -> Am -> F
-      padChords: [
-        [261.63, 329.63, 392.0],
-        [196.0, 246.94, 293.66],
-        [220.0, 261.63, 329.63],
-        [174.61, 220.0, 261.63],
-      ],
-      arps: [
-        [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 523.25, 783.99],
-        [392.0, 493.88, 587.33, 783.99, 587.33, 493.88, 392.0, 587.33],
-        [440.0, 523.25, 659.25, 880.0, 659.25, 523.25, 440.0, 659.25],
-        [349.23, 440.0, 523.25, 698.46, 523.25, 440.0, 349.23, 523.25],
-      ],
-      // 4 小节 C 大调轻快芯片旋律
-      leadBars: [
-        [523.25, 0, 659.25, 0, 783.99, 0, 1046.5, 0, 783.99, 0, 659.25, 0, 523.25, 0, 0, 0],
-        [587.33, 0, 659.25, 0, 783.99, 0, 587.33, 0, 493.88, 0, 587.33, 0, 783.99, 0, 0, 0],
-        [880.0, 0, 783.99, 0, 659.25, 0, 523.25, 0, 659.25, 0, 783.99, 0, 659.25, 0, 0, 0],
-        [698.46, 0, 659.25, 0, 523.25, 0, 440.0, 0, 523.25, 0, 587.33, 0, 523.25, 0, 0, 0],
-      ],
+      id: 'blackhole-groove',
+      label: '👾 3·黑洞探险',
+      title: '👾 黑洞探险（马里奥地下关放克 × 神秘宇宙）',
+      baseBpm: 138,
       leadWave: 'square',
-      bassWave: 'triangle',
-      arpWave: 'triangle',
+      harmWave: 'triangle',
+      kickSteps: [0, 3, 8, 10],
+      snareSteps: [4, 12],
+      hatSteps: [2, 6, 10, 14, 15],
+      stabSteps: [2, 6, 10, 14],
+      // 8 小节 A 小调放克探险（前 4 小节神秘俏皮地下关律动 + 后 4 小节星际英雄爆发！）
+      leadBars: [
+        [69, 0, 72, 0, 76, 0, 75, 76, 0, 72, 0, 69, 0, 0, 0, 0],  // Am 神秘放克蓝调动动机！
+        [69, 0, 72, 0, 76, 0, 79, 0, 76, 0, 74, 0, 72, 0, 0, 0],  // 俏皮问答句
+        [65, 0, 69, 0, 72, 0, 74, 0, 76, 0, 74, 0, 72, 0, 69, 0], // F 神秘爬升
+        [76, 0, 75, 0, 76, 0, 80, 0, 83, 0, 80, 0, 76, 0, 0, 0],  // E7 紧张太空转折！
+        [81, 0, 81, 0, 0, 84, 0, 81, 79, 0, 76, 0, 72, 0, 76, 0], // Am 英雄副歌起飞！
+        [77, 0, 77, 0, 0, 81, 0, 77, 76, 0, 72, 0, 76, 0, 79, 0], // F->C 炫酷太空滑翔
+        [74, 0, 77, 0, 81, 0, 77, 0, 76, 0, 80, 0, 83, 0, 80, 0], // Dm->E7 强力推升
+        [81, 0, 0, 76, 81, 0, 0, 0, 76, 75, 74, 72, 71, 0, 76, 0], // 放克回旋落回地下关！
+      ],
+      harmBars: [
+        [57, 0, 60, 0, 64, 0, 63, 64, 0, 60, 0, 57, 0, 0, 0, 0],  // 标志性八度双声部地下关叠奏！
+        [57, 0, 60, 0, 64, 0, 67, 0, 64, 0, 62, 0, 60, 0, 0, 0],
+        [53, 0, 57, 0, 60, 0, 62, 0, 64, 0, 62, 0, 60, 0, 57, 0],
+        [64, 0, 63, 0, 64, 0, 68, 0, 71, 0, 68, 0, 64, 0, 0, 0],
+        [76, 0, 76, 0, 0, 81, 0, 76, 76, 0, 72, 0, 69, 0, 72, 0],
+        [72, 0, 72, 0, 0, 77, 0, 72, 72, 0, 67, 0, 72, 0, 76, 0],
+        [69, 0, 74, 0, 77, 0, 74, 0, 71, 0, 76, 0, 80, 0, 76, 0],
+        [76, 0, 0, 72, 76, 0, 0, 0, 72, 71, 69, 68, 64, 0, 71, 0],
+      ],
+      bassBars: [
+        [45, 52, 57, 52, 48, 52, 55, 52],
+        [45, 52, 57, 52, 50, 52, 55, 52],
+        [53, 57, 60, 57, 55, 59, 62, 59],
+        [52, 56, 59, 64, 59, 56, 52, 47],
+        [45, 48, 52, 57, 52, 48, 55, 52],
+        [53, 57, 60, 57, 48, 52, 55, 52],
+        [50, 53, 57, 53, 52, 56, 59, 64],
+        [45, 52, 57, 52, 52, 55, 56, 52],
+      ],
+      stabs: [
+        [57, 60, 64],
+        [57, 60, 64],
+        [57, 60, 65],
+        [56, 59, 64],
+        [57, 60, 64],
+        [57, 60, 65],
+        [57, 62, 65],
+        [56, 59, 64],
+      ],
     },
   ];
 
@@ -276,7 +342,7 @@
 
       if (!this.ctx || !this.bgmFilter || !this.bgmBus) return;
       this.appliedMood = mood;
-      const targetCutoff = mood === 'safe' ? 1400 : mood === 'menu' ? 3000 : 4600;
+      const targetCutoff = mood === 'safe' ? 1900 : mood === 'menu' ? 4200 : 6400;
 
       if (moodChanged || Math.abs(targetCutoff - this.lastCutoff) > 120) {
         this.lastCutoff = targetCutoff;
@@ -329,12 +395,14 @@
       }
       const lookahead = 0.18;
       while (this.nextNoteTime < this.ctx.currentTime + lookahead) {
+        const track = this.getTrack();
+        const totalSteps = track.leadBars.length * 16;
         if (!this.muted && this.bgmEnabled) {
-          this.playBgmStep(this.stepIdx, this.nextNoteTime);
+          this.playBgmStep(this.stepIdx % totalSteps, this.nextNoteTime);
         }
         const sixteenth = 60 / this.bgmBpm / 4;
         this.nextNoteTime += sixteenth;
-        this.stepIdx = (this.stepIdx + 1) % 64;
+        this.stepIdx = (this.stepIdx + 1) % totalSteps;
       }
     }
 
@@ -416,116 +484,119 @@
     playBgmStep(step, t) {
       if (!this.bgmFilter) return;
       const track = this.getTrack();
-      const bar = Math.floor(step / 16); // 0..3
+      const bar = Math.floor(step / 16) % track.leadBars.length; // 0..7
       const beatStep = step % 16;
       const isMenu = this.bgmMood === 'menu';
+      const stepSec = 60 / this.bgmBpm / 4;
 
-      // 1) 宇宙星云氛围长音 Pad（温暖铺底）
-      if (beatStep === 0) {
-        const chord = track.padChords[bar];
-        const padDur = (60 / this.bgmBpm) * 4.05;
-        chord.forEach((freq, idx) => {
+      // 1) 标志性马里奥式弹性行走三角波贝斯（每拍清脆跳动，绝不糊成一片！）
+      if (beatStep % 2 === 0) {
+        const bassBar = track.bassBars[bar];
+        const bassMidi = bassBar[Math.floor(beatStep / 2) % bassBar.length];
+        if (bassMidi) {
           const osc = this.ctx.createOscillator();
           const g = this.ctx.createGain();
-          osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
-          osc.frequency.setValueAtTime(freq, t);
-          osc.detune.setValueAtTime(idx % 2 === 0 ? -5 : 5, t);
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(midiToHz(bassMidi), t);
+          const dur = stepSec * 1.45;
+          const vol = isMenu ? 0.24 : 0.34;
           g.gain.setValueAtTime(0.0001, t);
-          g.gain.linearRampToValueAtTime(0.06, t + 0.22);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + padDur);
+          g.gain.linearRampToValueAtTime(vol, t + 0.006);
+          g.gain.setValueAtTime(vol * 0.85, t + dur * 0.55);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
           osc.connect(g);
           g.connect(this.bgmFilter);
           osc.start(t);
-          osc.stop(t + padDur + 0.04);
+          osc.stop(t + dur + 0.02);
+        }
+      }
+
+      // 2) 反拍清脆切音和弦（马里奥核心跳跃律动来源：每拍 & 位置短促弹跳！）
+      if (!isMenu && track.stabSteps.includes(beatStep)) {
+        const chord = track.stabs[bar];
+        const dur = stepSec * 0.82;
+        chord.forEach((mNote) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(midiToHz(mNote), t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.068, t + 0.004);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(g);
+          g.connect(this.bgmFilter);
+          osc.start(t);
+          osc.stop(t + dur + 0.015);
         });
       }
 
-      // 2) 稳定弹性的科幻贝斯
-      const playBass = track.bassSteps.includes(beatStep) && (!isMenu || beatStep % 4 === 0 || beatStep % 4 === 2);
-      if (playBass) {
-        const octMult = beatStep % 4 === 2 ? 2 : 1;
-        const root = track.bassRoots[bar] * octMult;
-        const osc = this.ctx.createOscillator();
-        const flt = this.ctx.createBiquadFilter();
-        const g = this.ctx.createGain();
-        osc.type = track.bassWave;
-        osc.frequency.setValueAtTime(root, t);
-        flt.type = 'lowpass';
-        flt.frequency.setValueAtTime(isMenu ? 960 : 1480, t);
-        flt.frequency.exponentialRampToValueAtTime(340, t + 0.14);
-        const bVol = isMenu ? 0.14 : 0.21;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(bVol, t + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-        osc.connect(flt);
-        flt.connect(g);
-        g.connect(this.bgmFilter);
-        osc.start(t);
-        osc.stop(t + 0.17);
-      }
-
-      // 3) 干净和谐的星际琶音 Arpeggio
-      if (beatStep % 2 === 0) {
-        const arpList = track.arps[bar];
-        const freq = arpList[Math.floor(beatStep / 2) % arpList.length];
-        const dur = isMenu ? 0.24 : 0.18;
-        const vol = isMenu ? 0.095 : 0.115;
+      // 3) 双声部和声副旋律（增加任天堂红白机/星河科幻层次感）
+      const harmBar = track.harmBars[bar];
+      const harmMidi = harmBar ? harmBar[beatStep] : 0;
+      if (harmMidi) {
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
-        osc.type = track.arpWave;
-        osc.frequency.setValueAtTime(freq, t);
+        osc.type = track.harmWave;
+        osc.frequency.setValueAtTime(midiToHz(harmMidi), t);
+        const dur = stepSec * 1.3;
+        const vol = (track.harmWave === 'square' ? 0.055 : 0.095) * (isMenu ? 0.72 : 1);
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(vol, t + 0.009);
+        g.gain.linearRampToValueAtTime(vol, t + 0.005);
         g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
         osc.connect(g);
         g.connect(this.bgmFilter);
         osc.start(t);
-        osc.stop(t + dur + 0.03);
-
-        if (beatStep % 4 === 0) {
-          const echoT = t + (60 / this.bgmBpm) * 0.375;
-          const eOsc = this.ctx.createOscillator();
-          const eG = this.ctx.createGain();
-          eOsc.type = 'sine';
-          eOsc.frequency.setValueAtTime(freq, echoT);
-          eG.gain.setValueAtTime(0.0001, echoT);
-          eG.gain.linearRampToValueAtTime(vol * 0.32, echoT + 0.01);
-          eG.gain.exponentialRampToValueAtTime(0.0001, echoT + dur * 0.8);
-          eOsc.connect(eG);
-          eG.connect(this.bgmFilter);
-          eOsc.start(echoT);
-          eOsc.stop(echoT + dur);
-        }
+        osc.stop(t + dur + 0.02);
       }
 
-      // 4) 严格同调的 4 小节主旋律 Lead（绝不跑调）
+      // 4) 跳跃切分主旋律（清脆芯片脉冲波 + 太空闪耀泛音！）
       const leadBar = track.leadBars[bar];
-      const leadFreq = leadBar ? leadBar[beatStep] : 0;
-      if (leadFreq) {
+      const leadMidi = leadBar ? leadBar[beatStep] : 0;
+      if (leadMidi) {
+        const freq = midiToHz(leadMidi);
+        const dur = stepSec * 1.42;
+        const vol = isMenu ? 0.088 : 0.125;
+
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
         osc.type = track.leadWave;
-        osc.frequency.setValueAtTime(leadFreq, t);
-        const lVol = track.leadWave === 'square' ? 0.085 : 0.14;
+        osc.frequency.setValueAtTime(freq, t);
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(isMenu ? lVol * 0.72 : lVol, t + 0.014);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+        g.gain.linearRampToValueAtTime(vol, t + 0.004);
+        g.gain.setValueAtTime(vol * 0.78, t + dur * 0.45);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
         osc.connect(g);
         g.connect(this.bgmFilter);
         osc.start(t);
-        osc.stop(t + 0.27);
+        osc.stop(t + dur + 0.02);
+
+        // 轻盈科幻星光八度点缀
+        if (!isMenu && beatStep % 4 === 0) {
+          const spk = this.ctx.createOscillator();
+          const sg = this.ctx.createGain();
+          spk.type = 'sine';
+          spk.frequency.setValueAtTime(freq * 2, t);
+          sg.gain.setValueAtTime(0.0001, t);
+          sg.gain.linearRampToValueAtTime(0.036, t + 0.005);
+          sg.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.85);
+          spk.connect(sg);
+          sg.connect(this.bgmFilter);
+          spk.start(t);
+          spk.stop(t + dur);
+        }
       }
 
-      // 5) 稳定干净的电子鼓组（底鼓 + 军鼓 + 踩镲，节拍始终均匀清晰）
+      // 5) 脆爽马里奥街机鼓组 + 第 4 / 8 小节过门加花（节奏感拉满！）
+      const isFillBar = bar === 3 || bar === 7;
       if (track.kickSteps.includes(beatStep)) {
-        this.playKick(t, isMenu ? 0.18 : 0.32, 165);
+        this.playKick(t, isMenu ? 0.2 : 0.34, 178);
       }
-      if (track.snareSteps.includes(beatStep)) {
-        this.playSnare(t, isMenu ? 0.09 : 0.18);
+      if (track.snareSteps.includes(beatStep) || (!isMenu && isFillBar && (beatStep === 14 || beatStep === 15))) {
+        this.playSnare(t, isMenu ? 0.1 : beatStep >= 14 ? 0.16 : 0.21);
       }
       if (track.hatSteps.includes(beatStep)) {
         const openHat = beatStep === 6 || beatStep === 14;
-        this.playHat(t, isMenu ? 0.042 : openHat ? 0.09 : 0.062, openHat);
+        this.playHat(t, isMenu ? 0.045 : openHat ? 0.095 : 0.068, openHat);
       }
     }
 
@@ -540,7 +611,7 @@
         osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
       }
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
@@ -549,83 +620,80 @@
     }
 
     jump(isDouble = false, altitudeTier = 0) {
-      // 与当前播放的 BGM 和弦调性同步的跳跃音乐重音！
-      const track = this.getTrack();
-      const bar = Math.floor(this.stepIdx / 16) % 4;
-      const scale = track.arps[bar];
-      const tierLift = 1 + Math.min(3, altitudeTier) * 0.12;
-      const root = scale[isDouble ? 2 : 0] * tierLift;
-      const fifth = scale[isDouble ? 5 : 2] * tierLift;
+      // 超级玛丽式清脆弹性跳跃音效！
+      const lift = 1 + Math.min(3, altitudeTier) * 0.08;
       if (isDouble) {
-        this.tone(root * 0.85, fifth * 1.15, 0.16, 'triangle', 0.13);
-        this.tone(fifth, fifth * 1.5, 0.15, 'sine', 0.1, 0.035);
+        this.tone(360 * lift, 960 * lift, 0.14, 'square', 0.08);
+        this.tone(540 * lift, 1280 * lift, 0.13, 'triangle', 0.11, 0.02);
       } else {
-        this.tone(root * 0.72, root * 1.15, 0.14, 'triangle', 0.14);
-        this.tone(fifth * 0.75, fifth, 0.11, 'sine', 0.08, 0.02);
+        this.tone(240 * lift, 660 * lift, 0.13, 'square', 0.085);
+        this.tone(360 * lift, 820 * lift, 0.11, 'triangle', 0.1, 0.015);
       }
     }
 
     skyBounce() {
-      const track = this.getTrack();
-      const bar = Math.floor(this.stepIdx / 16) % 4;
-      const scale = track.arps[bar];
-      [scale[0], scale[2], scale[4], scale[5] * 1.25].forEach((n, i) => {
-        this.tone(n, n * 1.18, 0.18, 'triangle', 0.12, i * 0.045);
-      });
+      // 弹簧跳台弹性冲天音效
+      this.tone(280, 980, 0.16, 'square', 0.085);
+      this.tone(420, 1480, 0.2, 'triangle', 0.11, 0.03);
+      this.tone(880, 1760, 0.18, 'sine', 0.09, 0.07);
     }
 
     speedBoost() {
-      const track = this.getTrack();
-      const bar = Math.floor(this.stepIdx / 16) % 4;
-      const scale = track.arps[bar];
-      [scale[0], scale[2], scale[4], scale[0] * 2].forEach((n, i) => {
-        this.tone(n, n * 1.25, 0.2, 'sawtooth', 0.09, i * 0.05);
-        this.tone(n * 1.5, n * 1.8, 0.18, 'triangle', 0.08, i * 0.05 + 0.015);
+      // 无敌星冲刺式快速上行芯片音阶
+      [72, 76, 79, 84, 88].forEach((m, i) => {
+        const f = midiToHz(m);
+        this.tone(f, f * 1.03, 0.11, 'square', 0.075, i * 0.04);
       });
     }
 
     chestOpen() {
-      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-      notes.forEach((n, i) => {
-        this.tone(n, n * 1.04, 0.2, 'triangle', 0.12, i * 0.055);
+      // 超级玛丽吃蘑菇/开宝箱式经典欢快上行爬音！
+      [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => {
+        const f = midiToHz(m);
+        this.tone(f, f, 0.09, 'square', 0.075, i * 0.042);
+        this.tone(f * 0.5, f * 0.5, 0.09, 'triangle', 0.08, i * 0.042);
       });
     }
 
     platCrack() {
-      this.tone(740, 520, 0.11, 'triangle', 0.09);
-      this.tone(980, 680, 0.09, 'sine', 0.06, 0.03);
+      this.tone(midiToHz(79), midiToHz(74), 0.09, 'square', 0.065);
+      this.tone(midiToHz(84), midiToHz(79), 0.08, 'triangle', 0.07, 0.035);
     }
 
     platVanish() {
-      this.tone(620, 190, 0.2, 'sine', 0.1);
-      this.tone(920, 340, 0.16, 'triangle', 0.08, 0.03);
+      this.tone(midiToHz(76), midiToHz(60), 0.16, 'triangle', 0.1);
+      this.tone(midiToHz(83), midiToHz(64), 0.14, 'sine', 0.07, 0.025);
     }
 
     itemPickup() {
-      [587.33, 783.99, 1174.66].forEach((n, i) => {
-        this.tone(n, n * 1.06, 0.15, 'triangle', 0.11, i * 0.05);
+      [72, 76, 79, 84].forEach((m, i) => {
+        const f = midiToHz(m);
+        this.tone(f, f, 0.1, 'square', 0.07, i * 0.045);
       });
     }
 
     itemUse() {
-      [440, 659.25, 880, 1318.5].forEach((n, i) => {
-        this.tone(n, n * 1.12, 0.18, 'triangle', 0.12, i * 0.045);
+      [67, 72, 76, 79, 84].forEach((m, i) => {
+        const f = midiToHz(m);
+        this.tone(f, f * 1.04, 0.13, 'triangle', 0.11, i * 0.038);
       });
     }
 
     bombBlast() {
       this.tone(180, 48, 0.34, 'sawtooth', 0.15);
-      this.tone(420, 110, 0.26, 'triangle', 0.12, 0.03);
+      this.tone(420, 110, 0.26, 'square', 0.1, 0.03);
       this.tone(880, 260, 0.22, 'sine', 0.09, 0.06);
     }
 
     duck() {
-      this.tone(280, 150, 0.09, 'sine', 0.08);
+      this.tone(320, 170, 0.08, 'triangle', 0.09);
     }
 
     star() {
-      this.tone(880, 1320, 0.1, 'sine', 0.11);
-      this.tone(1320, 1760, 0.14, 'triangle', 0.09, 0.05);
+      // 经典马里奥吃金币式清脆双音叮当（B5 -> E6）！
+      this.tone(midiToHz(83), midiToHz(83), 0.075, 'square', 0.085);
+      this.tone(midiToHz(88), midiToHz(88), 0.22, 'square', 0.085, 0.068);
+      this.tone(midiToHz(88), midiToHz(88), 0.22, 'triangle', 0.09, 0.068);
     }
 
     heal() {
