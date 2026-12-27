@@ -950,6 +950,59 @@ body {
   box-shadow: 0 1px 0 #581c87;
 }
 
+/* 🎒 可用星际道具按钮 */
+.item-btn {
+  min-width: 96px;
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #451a03;
+  box-shadow: 0 5px 0 #b45309, 0 8px 18px rgba(245, 158, 11, 0.42);
+}
+
+.item-btn kbd {
+  background: rgba(255, 255, 255, 0.48);
+  color: #78350f;
+}
+
+.item-btn.ready {
+  animation: itemGlow 1.7s ease-in-out infinite;
+}
+
+.item-btn.active-skill {
+  background: linear-gradient(180deg, #67e8f9 0%, #34d399 100%);
+  color: #022c22;
+  box-shadow: 0 5px 0 #047857, 0 0 22px rgba(52, 211, 153, 0.78);
+}
+
+.item-btn.empty {
+  background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  color: #94a3b8;
+  box-shadow: 0 5px 0 #0f172a;
+  animation: none;
+  cursor: default;
+}
+
+.item-btn.empty kbd {
+  background: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+.item-btn.active,
+.item-btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #b45309;
+}
+
+@keyframes itemGlow {
+  0%, 100% {
+    filter: brightness(1);
+    box-shadow: 0 5px 0 #b45309, 0 8px 16px rgba(245, 158, 11, 0.4);
+  }
+  50% {
+    filter: brightness(1.1);
+    box-shadow: 0 5px 0 #b45309, 0 0 22px rgba(253, 224, 71, 0.85);
+  }
+}
+
 .ctrl-btn.cooldown {
   background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
   color: #94a3b8;
@@ -1241,12 +1294,12 @@ body {
     white-space: nowrap;
   }
 
-  /* 右手圆形弧形街机按键群 */
+  /* 右手圆形弧形街机按键群（跳跃主圆 + 冰冻 / 道具 / 隐身 扇形环绕） */
   .controls-right {
     position: relative;
     display: block;
-    width: 142px;
-    height: 126px;
+    width: 158px;
+    height: 132px;
     flex-shrink: 0;
   }
 
@@ -1267,48 +1320,59 @@ body {
 
   /* 主按钮：大圆形跳跃键，正对右手大拇指自然落点 */
   .controls-right .jump-btn {
-    width: 78px;
-    height: 78px;
+    width: 74px;
+    height: 74px;
     right: 0;
-    bottom: 2px;
+    bottom: 0;
     border: 2.5px solid rgba(255, 255, 255, 0.45);
     box-shadow: 0 5px 0 #9d174d, 0 8px 20px rgba(219, 39, 119, 0.5);
   }
 
   .controls-right .jump-btn .ctrl-icon {
-    font-size: 25px;
+    font-size: 24px;
   }
 
   .controls-right .jump-btn .ctrl-text {
-    font-size: 13px;
+    font-size: 12.5px;
   }
 
-  /* 副按钮 1：圆形冰冻键（位于跳跃键左上方弧线） */
+  /* 副按钮 1：圆形冰冻键（左下） */
   .controls-right .freeze-btn {
-    width: 56px;
-    height: 56px;
-    left: 2px;
-    bottom: 16px;
+    width: 52px;
+    height: 52px;
+    left: 16px;
+    bottom: 2px;
     border: 2px solid rgba(255, 255, 255, 0.4);
   }
 
-  /* 副按钮 2：圆形隐身键（位于跳跃键正上方弧线） */
+  /* 副按钮 2：圆形星际道具键（左上 45°） */
+  .controls-right .item-btn {
+    width: 52px;
+    height: 52px;
+    left: 0;
+    top: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.5);
+  }
+
+  /* 副按钮 3：圆形隐身键（正上方） */
   .controls-right .stealth-btn {
-    width: 56px;
-    height: 56px;
-    right: 14px;
+    width: 52px;
+    height: 52px;
+    right: 8px;
     top: 0;
     border: 2px solid rgba(255, 255, 255, 0.35);
   }
 
   .controls-right .freeze-btn .ctrl-icon,
+  .controls-right .item-btn .ctrl-icon,
   .controls-right .stealth-btn .ctrl-icon {
-    font-size: 18px;
+    font-size: 17px;
   }
 
   .controls-right .freeze-btn .ctrl-text,
+  .controls-right .item-btn .ctrl-text,
   .controls-right .stealth-btn .ctrl-text {
-    font-size: 10.5px;
+    font-size: 10px;
     line-height: 1.05;
   }
 }
@@ -1416,8 +1480,8 @@ body {
   .controls-right {
     position: relative;
     display: block;
-    width: 132px;
-    height: 114px;
+    width: 144px;
+    height: 120px;
     opacity: 0.9;
   }
 
@@ -1437,43 +1501,52 @@ body {
   }
 
   .controls-right .jump-btn {
-    width: 70px;
-    height: 70px;
+    width: 68px;
+    height: 68px;
     right: 0;
     bottom: 0;
     border: 2px solid rgba(255, 255, 255, 0.45);
   }
 
   .controls-right .jump-btn .ctrl-icon {
-    font-size: 22px;
+    font-size: 21px;
   }
 
   .controls-right .jump-btn .ctrl-text {
-    font-size: 12px;
+    font-size: 11.5px;
   }
 
   .controls-right .freeze-btn {
-    width: 50px;
-    height: 50px;
-    left: 2px;
-    bottom: 12px;
+    width: 48px;
+    height: 48px;
+    left: 14px;
+    bottom: 2px;
+  }
+
+  .controls-right .item-btn {
+    width: 48px;
+    height: 48px;
+    left: 0;
+    top: 14px;
   }
 
   .controls-right .stealth-btn {
-    width: 50px;
-    height: 50px;
-    right: 12px;
+    width: 48px;
+    height: 48px;
+    right: 6px;
     top: 0;
   }
 
   .controls-right .freeze-btn .ctrl-icon,
+  .controls-right .item-btn .ctrl-icon,
   .controls-right .stealth-btn .ctrl-icon {
-    font-size: 16px;
+    font-size: 15px;
   }
 
   .controls-right .freeze-btn .ctrl-text,
+  .controls-right .item-btn .ctrl-text,
   .controls-right .stealth-btn .ctrl-text {
-    font-size: 10px;
+    font-size: 9.5px;
   }
 
   .card {

@@ -43,6 +43,10 @@
   const btnStealth = document.getElementById('btnStealth');
   const stealthText = document.getElementById('stealthText');
   const stealthSub = document.getElementById('stealthSub');
+  const btnItem = document.getElementById('btnItem');
+  const itemIcon = document.getElementById('itemIcon');
+  const itemText = document.getElementById('itemText');
+  const itemSub = document.getElementById('itemSub');
   const autoRunCheck = document.getElementById('autoRunCheck');
   const joystickZone = document.getElementById('joystickZone');
   const joystickBase = document.getElementById('joystickBase');
@@ -587,6 +591,34 @@
       });
     }
 
+    platCrack() {
+      this.tone(740, 520, 0.11, 'triangle', 0.09);
+      this.tone(980, 680, 0.09, 'sine', 0.06, 0.03);
+    }
+
+    platVanish() {
+      this.tone(620, 190, 0.2, 'sine', 0.1);
+      this.tone(920, 340, 0.16, 'triangle', 0.08, 0.03);
+    }
+
+    itemPickup() {
+      [587.33, 783.99, 1174.66].forEach((n, i) => {
+        this.tone(n, n * 1.06, 0.15, 'triangle', 0.11, i * 0.05);
+      });
+    }
+
+    itemUse() {
+      [440, 659.25, 880, 1318.5].forEach((n, i) => {
+        this.tone(n, n * 1.12, 0.18, 'triangle', 0.12, i * 0.045);
+      });
+    }
+
+    bombBlast() {
+      this.tone(180, 48, 0.34, 'sawtooth', 0.15);
+      this.tone(420, 110, 0.26, 'triangle', 0.12, 0.03);
+      this.tone(880, 260, 0.22, 'sine', 0.09, 0.06);
+    }
+
     duck() {
       this.tone(280, 150, 0.09, 'sine', 0.08);
     }
@@ -656,6 +688,43 @@
   }
 
   const sfx = new SoundFX();
+
+  // === 4 种宇航员可拾取并主动使用的星际道具 ===
+  const USABLE_ITEMS = {
+    shield: {
+      id: 'shield',
+      emoji: '🛡️',
+      shortName: '护盾',
+      name: '能量护盾',
+      color: '#38bdf8',
+      duration: 6.5,
+    },
+    magnet: {
+      id: 'magnet',
+      emoji: '🧲',
+      shortName: '磁铁',
+      name: '星际磁铁',
+      color: '#f472b6',
+      duration: 7.5,
+    },
+    jetpack: {
+      id: 'jetpack',
+      emoji: '🪽',
+      shortName: '飞翼',
+      name: '喷气飞翼',
+      color: '#fde047',
+      duration: 5.0,
+    },
+    bomb: {
+      id: 'bomb',
+      emoji: '💣',
+      shortName: '星雷',
+      name: '震荡星雷',
+      color: '#fb923c',
+      duration: 0,
+    },
+  };
+  const USABLE_ITEM_KEYS = Object.keys(USABLE_ITEMS);
 
   // === 6 套炫酷太空换装（触碰随机宝箱可换装！） ===
   const ASTRO_OUTFITS = [
@@ -1244,6 +1313,11 @@
         w: Math.round(w),
         tier,
         kind,
+        state: 'solid', // 'solid' | 'shaking' | 'gone'
+        vanishTimer: 0,
+        vanishMax: 0.88,
+        respawnTimer: 0,
+        fadeIn: 1,
       };
       platforms.push(plat);
       return plat;
@@ -1380,6 +1454,7 @@
   let floatingTexts = [];
   let freezeBeams = [];
   let shieldBursts = [];
+  let shockwaves = [];
   let shootingStars = [];
   let shootingStarTimer = 1.5;
 
@@ -1401,6 +1476,10 @@
     sizeTimer: 0,
     scale: 1,
     outfitIdx: 0,
+    heldItem: 'shield', // 当前持有道具 id: 'shield' | 'magnet' | 'jetpack' | 'bomb' | null
+    shieldTimer: 0,     // 🛡️ 能量护盾持续时间
+    magnetTimer: 0,     // 🧲 星际磁铁持续时间
+    jetpackTimer: 0,    // 🪽 喷气飞翼无限空中连跳持续时间
     freezeCd: 0,
     stealthCd: 0,
     stealthTimer: 0,
@@ -1554,11 +1633,13 @@
         const count = plat.w > 150 ? 3 : 2;
         for (let k = 0; k < count; k++) {
           const offset = (k - (count - 1) / 2) * 38;
+          const isGadget = plat.kind === 'normal' && k === 1 && idx % 3 === 2;
           items.push({
-            type: plat.tier === 4 && k === 1 ? 'battery' : 'star',
+            type: isGadget ? 'gadget' : plat.tier === 4 && k === 1 ? 'battery' : 'star',
+            gadgetId: isGadget ? pickRandom(USABLE_ITEM_KEYS) : null,
             x: plat.x + offset,
-            y: topY,
-            r: 13,
+            y: isGadget ? topY - 4 : topY,
+            r: isGadget ? 19 : 13,
             collected: false,
             phase: idx * 0.6 + k * 0.4,
           });
@@ -1583,10 +1664,16 @@
       boostStep += 1;
       let type = 'star';
       let r = 13;
+      let gadgetId = null;
       if (boostStep === 1 || boostStep % 5 === 0) {
         type = 'chest';
         r = 20;
         if (!nearObs) y = -30;
+      } else if (boostStep % 4 === 3) {
+        type = 'gadget';
+        r = 19;
+        gadgetId = pickRandom(USABLE_ITEM_KEYS);
+        if (!nearObs) y = -58;
       } else if (boostStep % 6 === 2) {
         type = 'boost';
         r = 18;
@@ -1596,6 +1683,7 @@
       }
       items.push({
         type,
+        gadgetId,
         x,
         y,
         r,
@@ -1619,6 +1707,7 @@
     floatingTexts = [];
     freezeBeams = [];
     shieldBursts = [];
+    shockwaves = [];
 
     astro.x = 260;
     astro.y = 0;
@@ -1637,6 +1726,10 @@
     astro.sizeTimer = 0;
     astro.scale = 1;
     astro.outfitIdx = 0;
+    astro.heldItem = idx === 0 ? 'shield' : pickRandom(USABLE_ITEM_KEYS);
+    astro.shieldTimer = 0;
+    astro.magnetTimer = 0;
+    astro.jetpackTimer = 0;
     astro.freezeCd = 0;
     astro.stealthCd = 0;
     astro.stealthTimer = 0;
@@ -1858,7 +1951,77 @@
     updateSkillButtons();
   }
 
-  // === 跳跃（支持喷气二段跳 + 多层天空浮台连续登高！） ===
+  // === 技能 3：🎒 使用星际道具（护盾 / 磁铁 / 飞翼 / 震荡星雷） ===
+  function triggerItem() {
+    if (state !== 'playing') return;
+    if (!astro.heldItem) {
+      addFloatingText(astro.x, astro.y - 96, '🎒 暂无道具，去拾取太空胶囊吧！', '#94a3b8', 1.1);
+      return;
+    }
+
+    sfx.unlock();
+    const id = astro.heldItem;
+    const itemDef = USABLE_ITEMS[id];
+    astro.heldItem = null;
+
+    if (id === 'shield') {
+      astro.shieldTimer = itemDef.duration;
+      sfx.itemUse();
+      spawnParticles(astro.x, astro.y - 40, 22, '#38bdf8', 190, 4.5, 0.55);
+      addFloatingText(astro.x, astro.y - 98, '🛡️ 能量护盾开启！无敌防护！', '#67e8f9', 1.55);
+    } else if (id === 'magnet') {
+      astro.magnetTimer = itemDef.duration;
+      sfx.itemUse();
+      spawnParticles(astro.x, astro.y - 40, 22, '#f472b6', 190, 4.5, 0.55);
+      addFloatingText(astro.x, astro.y - 98, '🧲 星际磁铁启动！自动吸宝！', '#f9a8d4', 1.55);
+    } else if (id === 'jetpack') {
+      astro.jetpackTimer = itemDef.duration;
+      astro.jumpsUsed = 0;
+      sfx.itemUse();
+      spawnParticles(astro.x, astro.y - 40, 24, '#fde047', 210, 5, 0.55);
+      addFloatingText(astro.x, astro.y - 98, '🪽 喷气飞翼展开！无限空中连跳！', '#fde047', 1.6);
+    } else if (id === 'bomb') {
+      sfx.bombBlast();
+      triggerShake(6, 0.22);
+      shockwaves.push({
+        x: astro.x,
+        y: astro.y - 40,
+        r: 24,
+        maxR: 320,
+        life: 0.52,
+        maxLife: 0.52,
+        color: '#fb923c',
+      });
+      spawnParticles(astro.x, astro.y - 40, 32, '#fb923c', 260, 5.5, 0.6);
+      spawnParticles(astro.x, astro.y - 40, 20, '#fde047', 220, 4.5, 0.5);
+
+      // 震退并短暂眩晕追击大怪兽，同时震飞附近空中巡逻小怪！
+      const level = LEVELS[currentLevelIdx];
+      if (monster.waitTimer <= 0) {
+        const pushDir = monster.x <= astro.x ? -1 : 1;
+        monster.x = Math.max(-100, monster.x + pushDir * 220);
+        monster.blockAnimTimer = Math.max(monster.blockAnimTimer, 2.2);
+        monster.onPlatform = null;
+        monster.vy = -260;
+        spawnParticles(monster.x, monster.y - 44, 24, '#fb923c', 200, 5, 0.55);
+      }
+      if (level.skyMonsters) {
+        level.skyMonsters = level.skyMonsters.filter((sm) => {
+          const dist = Math.hypot(sm.x - astro.x, -sm.yOffset - astro.y);
+          if (dist < 320) {
+            spawnParticles(sm.x, -sm.yOffset - 20, 14, '#fde047', 170, 4.5, 0.45);
+            return false;
+          }
+          return true;
+        });
+      }
+      addFloatingText(astro.x, astro.y - 104, '💣 震荡星雷爆发！炸飞怪兽！', '#fdba74', 1.6);
+    }
+
+    updateSkillButtons();
+  }
+
+  // === 跳跃（支持喷气二段跳 + 🪽 喷气飞翼无限空中连跳！） ===
   function executeJump() {
     if (state !== 'playing') return false;
     const grounded =
@@ -1878,13 +2041,13 @@
       spawnParticles(astro.x - 10, astro.y - 4, 8, astro.boostTimer > 0 ? '#fde047' : '#38bdf8', 110, 4, 0.35);
       return true;
     }
-    if (astro.jumpsUsed < 2) {
-      astro.vy = DOUBLE_JUMP_VELOCITY * boostJumpMult;
-      astro.jumpsUsed = 2;
+    if (astro.jumpsUsed < 2 || astro.jetpackTimer > 0) {
+      astro.vy = (astro.jetpackTimer > 0 ? -620 : DOUBLE_JUMP_VELOCITY) * boostJumpMult;
+      astro.jumpsUsed = astro.jetpackTimer > 0 ? 1 : 2;
       astro.ducking = false;
       sfx.jump(true, altitudeTier + 1);
       spawnParticles(astro.x - 8, astro.y - 8, 14, '#fbbf24', 150, 4.5, 0.42);
-      spawnParticles(astro.x - 8, astro.y - 8, 8, '#38bdf8', 130, 3.5, 0.35);
+      spawnParticles(astro.x - 8, astro.y - 8, 8, astro.jetpackTimer > 0 ? '#fde047' : '#38bdf8', 130, 3.5, 0.35);
       return true;
     }
     return false;
@@ -1901,6 +2064,14 @@
   // === 受伤处理 ===
   function damageAstro(amount, reasonText) {
     if (astro.hurtInvuln > 0) return;
+    if (astro.shieldTimer > 0) {
+      // 🛡️ 能量护盾完美挡下障碍物伤害！
+      astro.hurtInvuln = 0.55;
+      sfx.monsterBlock();
+      spawnParticles(astro.x, astro.y - 40, 18, '#38bdf8', 180, 4.5, 0.45);
+      addFloatingText(astro.x, astro.y - 96, '🛡️ 护盾无伤格挡！', '#67e8f9', 1.15);
+      return;
+    }
     const finalAmt = astro.sizeMode === 'big' ? Math.max(6, Math.round(amount * 0.5)) : amount;
     astro.hp = Math.max(0, astro.hp - finalAmt);
     astro.hurtInvuln = 1.05;
@@ -2029,6 +2200,38 @@
       stealthText.textContent = '隐身';
       stealthSub.textContent = 'F / 躲追击';
     }
+
+    // 🎒 星际道具槽按钮
+    if (btnItem) {
+      btnItem.classList.remove('ready', 'empty', 'active-skill');
+      if (astro.shieldTimer > 0) {
+        btnItem.classList.add('active-skill');
+        itemIcon.textContent = '🛡️';
+        itemText.textContent = `${astro.shieldTimer.toFixed(1)}s`;
+        itemSub.textContent = '护盾生效中';
+      } else if (astro.magnetTimer > 0) {
+        btnItem.classList.add('active-skill');
+        itemIcon.textContent = '🧲';
+        itemText.textContent = `${astro.magnetTimer.toFixed(1)}s`;
+        itemSub.textContent = '磁铁吸宝中';
+      } else if (astro.jetpackTimer > 0) {
+        btnItem.classList.add('active-skill');
+        itemIcon.textContent = '🪽';
+        itemText.textContent = `${astro.jetpackTimer.toFixed(1)}s`;
+        itemSub.textContent = '飞翼连跳中';
+      } else if (astro.heldItem && USABLE_ITEMS[astro.heldItem]) {
+        const g = USABLE_ITEMS[astro.heldItem];
+        btnItem.classList.add('ready');
+        itemIcon.textContent = g.emoji;
+        itemText.textContent = g.shortName;
+        itemSub.textContent = `G / ${g.name}`;
+      } else {
+        btnItem.classList.add('empty');
+        itemIcon.textContent = '🎒';
+        itemText.textContent = '空槽';
+        itemSub.textContent = '拾取道具';
+      }
+    }
   }
 
   // === 主物理与逻辑更新 ===
@@ -2081,6 +2284,13 @@
     });
     shieldBursts = shieldBursts.filter((s) => s.life > 0);
 
+    shockwaves.forEach((w) => {
+      w.life -= dt;
+      const p = 1 - Math.max(0, w.life) / w.maxLife;
+      w.r = 24 + (w.maxR - 24) * p;
+    });
+    shockwaves = shockwaves.filter((w) => w.life > 0);
+
     if (shakeTimer > 0) {
       shakeTimer = Math.max(0, shakeTimer - dt);
       if (shakeTimer === 0) {
@@ -2123,7 +2333,53 @@
     if (astro.freezeCd > 0) astro.freezeCd = Math.max(0, astro.freezeCd - dt);
     if (astro.stealthCd > 0) astro.stealthCd = Math.max(0, astro.stealthCd - dt);
     if (astro.stealthTimer > 0) astro.stealthTimer = Math.max(0, astro.stealthTimer - dt);
+    if (astro.shieldTimer > 0) astro.shieldTimer = Math.max(0, astro.shieldTimer - dt);
+    if (astro.magnetTimer > 0) astro.magnetTimer = Math.max(0, astro.magnetTimer - dt);
+    if (astro.jetpackTimer > 0) astro.jetpackTimer = Math.max(0, astro.jetpackTimer - dt);
     if (astro.blasterGlow > 0) astro.blasterGlow = Math.max(0, astro.blasterGlow - dt);
+
+    // === 幻影天梯生命周期更新（宇航员踩到后闪烁倒计时 → 碎裂消失 → 稍后重聚！） ===
+    for (const plat of level.platforms || []) {
+      if (plat.state === 'shaking') {
+        plat.vanishTimer -= dt;
+        if (Math.random() < 0.38) {
+          spawnParticles(
+            plat.x + (Math.random() - 0.5) * plat.w * 0.85,
+            -plat.yOffset + 6,
+            1,
+            '#fde047',
+            70,
+            2.8,
+            0.28
+          );
+        }
+        if (plat.vanishTimer <= 0) {
+          plat.state = 'gone';
+          plat.vanishTimer = 0;
+          plat.respawnTimer = 4.2;
+          sfx.platVanish();
+          for (let k = -2; k <= 2; k++) {
+            spawnParticles(plat.x + k * (plat.w * 0.18), -plat.yOffset + 4, 4, '#7dd3fc', 135, 3.8, 0.45);
+          }
+          if (astro.onPlatform === plat) {
+            astro.onPlatform = null;
+          }
+          if (monster.onPlatform === plat) {
+            monster.onPlatform = null;
+            addFloatingText(monster.x, monster.y - 116, '😱 天梯消失！怪兽踩空啦！', '#fde047', 1.35);
+          }
+        }
+      } else if (plat.state === 'gone') {
+        plat.respawnTimer -= dt;
+        if (plat.respawnTimer <= 0) {
+          plat.state = 'solid';
+          plat.respawnTimer = 0;
+          plat.fadeIn = 0;
+        }
+      } else if (plat.fadeIn < 1) {
+        plat.fadeIn = Math.min(1, plat.fadeIn + dt * 2.5);
+      }
+    }
 
     // 水平移动（加速道具触发极速冲刺，迷你形态更灵巧！）
     const speedFactor =
@@ -2184,15 +2440,19 @@
       }
     } else if (astro.onPlatform) {
       const plat = astro.onPlatform;
-      const surfaceY = -plat.yOffset;
-      const halfW = plat.w * 0.5 + 12;
-      if (Math.abs(astro.x - plat.x) <= halfW) {
-        astro.y = surfaceY;
-        astro.vy = 0;
-        astro.jumpsUsed = 0;
-        astro.coyoteTimer = COYOTE_TIME;
-      } else {
+      if (plat.state === 'gone') {
         astro.onPlatform = null;
+      } else {
+        const surfaceY = -plat.yOffset;
+        const halfW = plat.w * 0.5 + 12;
+        if (Math.abs(astro.x - plat.x) <= halfW) {
+          astro.y = surfaceY;
+          astro.vy = 0;
+          astro.jumpsUsed = 0;
+          astro.coyoteTimer = COYOTE_TIME;
+        } else {
+          astro.onPlatform = null;
+        }
       }
     } else {
       // 重力下落
@@ -2226,9 +2486,10 @@
         }
       }
 
-      // 检测是否从上方落到多层天空浮台（含弹射跳台！）
+      // 检测是否从上方落到多层幻影天梯（踩到就会倒计时消失！）
       if (!astro.onPlanet && astro.vy >= 0) {
         for (const plat of level.platforms || []) {
+          if (plat.state === 'gone') continue;
           const surfaceY = -plat.yOffset;
           const halfW = plat.w * 0.5 + 12;
           if (
@@ -2237,12 +2498,17 @@
             astro.y >= surfaceY - 4
           ) {
             if (plat.kind === 'spring') {
-              // 🚀 弹射跳台：直接弹射冲上更高层天空！
+              // 🚀 弹射跳台：弹射冲天后迅速消散！
               astro.y = surfaceY - 2;
               astro.vy = SPRING_VELOCITY;
-              astro.jumpsUsed = 1; // 弹射后仍保留一次空中二段跳！
+              astro.jumpsUsed = 1;
               astro.coyoteTimer = 0;
               astro.onPlatform = null;
+              if (plat.state === 'solid') {
+                plat.state = 'shaking';
+                plat.vanishMax = 0.28;
+                plat.vanishTimer = 0.28;
+              }
               sfx.skyBounce();
               spawnParticles(astro.x, surfaceY, 20, '#38bdf8', 210, 4.5, 0.5);
               spawnParticles(astro.x, surfaceY, 12, '#fde047', 170, 4, 0.45);
@@ -2253,7 +2519,13 @@
               astro.jumpsUsed = 0;
               astro.coyoteTimer = COYOTE_TIME;
               astro.onPlatform = plat;
-              spawnParticles(astro.x, surfaceY, 8, '#7dd3fc', 90, 3.2, 0.3);
+              if (plat.state === 'solid') {
+                plat.state = 'shaking';
+                plat.vanishMax = 0.92;
+                plat.vanishTimer = 0.92;
+                sfx.platCrack();
+              }
+              spawnParticles(astro.x, surfaceY, 8, '#fde047', 95, 3.2, 0.3);
             }
             break;
           }
@@ -2405,7 +2677,9 @@
         const prevMY = monster.y;
         if (monster.onPlatform) {
           const mp = monster.onPlatform;
-          if (Math.abs(monster.x - mp.x) <= mp.w * 0.5 + 22) {
+          if (mp.state === 'gone') {
+            monster.onPlatform = null;
+          } else if (Math.abs(monster.x - mp.x) <= mp.w * 0.5 + 22) {
             monster.y = -mp.yOffset;
             monster.vy = 0;
           } else {
@@ -2424,6 +2698,7 @@
         if (activelyChasing && monsterGrounded && monster.jumpCd <= 0 && astro.y < monster.y - 46) {
           const nearHigherPlat = (level.platforms || []).some(
             (p) =>
+              p.state !== 'gone' &&
               p.yOffset > -monster.y + 28 &&
               p.yOffset <= -monster.y + 205 &&
               Math.abs(p.x - monster.x) < 280
@@ -2443,6 +2718,7 @@
           // 检测怪兽从上方落到天空台阶上
           if (monster.vy >= 0 && activelyChasing) {
             for (const plat of level.platforms || []) {
+              if (plat.state === 'gone') continue;
               const surfaceY = -plat.yOffset;
               const halfW = plat.w * 0.5 + 18;
               if (
@@ -2475,13 +2751,23 @@
       }
     }
 
-    // === 碰撞检测：收集物（含 🎁 随机宝箱：变大 / 变小 / 换服装！） ===
+    // === 碰撞检测：收集物（含 🎁 随机宝箱 + 🎒 可用星际道具 + 🧲 磁铁吸引！） ===
     const astroCenterY = astro.y - (astro.ducking ? 24 : 40) * astro.scale;
     const pickupPad = 28 * Math.max(0.85, astro.scale);
     for (const item of collectibles) {
       if (item.collected) continue;
-      const dx = astro.x - item.x;
-      const dy = astroCenterY - item.y;
+      let dx = astro.x - item.x;
+      let dy = astroCenterY - item.y;
+      if (astro.magnetTimer > 0) {
+        const dist = Math.hypot(dx, dy);
+        if (dist > 4 && dist < 360) {
+          const pull = Math.min(dist, 560 * dt);
+          item.x += (dx / dist) * pull;
+          item.y += (dy / dist) * pull;
+          dx = astro.x - item.x;
+          dy = astroCenterY - item.y;
+        }
+      }
       if (dx * dx + dy * dy < (item.r + pickupPad) * (item.r + pickupPad)) {
         item.collected = true;
         if (item.type === 'star') {
@@ -2506,6 +2792,14 @@
           spawnParticles(item.x, item.y, 22, '#fde047', 210, 5, 0.55);
           spawnParticles(item.x, item.y, 14, '#22d3ee', 180, 4, 0.45);
           addFloatingText(item.x, item.y - 28, '🚀 极速冲刺！速度飙升！', '#fde047', 1.35);
+        } else if (item.type === 'gadget') {
+          const gid = item.gadgetId || pickRandom(USABLE_ITEM_KEYS);
+          const g = USABLE_ITEMS[gid] || USABLE_ITEMS.shield;
+          astro.heldItem = g.id;
+          sfx.itemPickup();
+          spawnParticles(item.x, item.y, 18, g.color, 180, 4.5, 0.5);
+          addFloatingText(item.x, item.y - 30, `🎒 获得道具【${g.emoji} ${g.name}】！`, g.color, 1.45);
+          updateSkillButtons();
         } else if (item.type === 'chest') {
           sfx.chestOpen();
           spawnParticles(item.x, item.y, 20, '#fde047', 190, 5, 0.55);
@@ -2603,8 +2897,9 @@
       }
     }
 
-    // === 天空平台巡逻小怪更新与碰撞检测（隐身可无伤穿过！） ===
+    // === 天空平台巡逻小怪更新与碰撞检测（隐身可无伤穿过，天梯消失时史莱姆同步退场！） ===
     for (const sm of level.skyMonsters || []) {
+      if (sm.type === 'skySlime' && sm.plat && sm.plat.state === 'gone') continue;
       sm.x = sm.baseX + Math.sin(worldTime * sm.patrolSpd + sm.patrolPhase) * sm.patrolAmp;
       if (astro.stealthTimer > 0) continue;
       const mLeft = sm.x - sm.w * 0.4;
@@ -2636,11 +2931,23 @@
       const distX = Math.abs(astro.x - monster.x);
       const distY = Math.abs(astro.y - monster.y);
       if (distX < 40 && distY < 66) {
-        finishGame(
-          false,
-          '哎呀，被宇宙怪兽追上啦！记得用 🪐 安全星球躲避、👻 隐身甩开，或连发 ❄️ 冰冻破完它 2 次护盾！'
-        );
-        return;
+        if (astro.shieldTimer > 0) {
+          // 🛡️ 能量护盾弹飞追击大怪兽！
+          const pushDir = monster.x <= astro.x ? -1 : 1;
+          monster.x = Math.max(-100, monster.x + pushDir * 175);
+          monster.blockAnimTimer = Math.max(monster.blockAnimTimer, 1.3);
+          monster.onPlatform = null;
+          astro.shieldTimer = Math.max(0, astro.shieldTimer - 1.5);
+          sfx.monsterBlock();
+          spawnParticles(astro.x, astro.y - 40, 24, '#38bdf8', 220, 5, 0.55);
+          addFloatingText(astro.x, astro.y - 102, '🛡️ 护盾弹飞大怪兽！', '#67e8f9', 1.4);
+        } else {
+          finishGame(
+            false,
+            '哎呀，被宇宙怪兽追上啦！记得用 🪐 安全星球躲避、👻 隐身、🛡️ 护盾或 💣 震荡星雷击退它！'
+          );
+          return;
+        }
       }
     }
 
@@ -2832,21 +3139,50 @@
     }
   }
 
-  // === 绘制多层天空星光浮台与弹射跳台 ===
+  // === 绘制多层幻影天梯与弹射跳台（踩上闪烁倒计时 → 消散 → 稍后重聚！） ===
   function drawSkyPlatforms(level) {
     const tierColors = ['#38bdf8', '#a78bfa', '#f472b6', '#fde047'];
     for (const plat of level.platforms || []) {
-      const sx = plat.x - cameraX;
-      if (sx < -plat.w - 40 || sx > stageW + plat.w + 40) continue;
+      const baseSx = plat.x - cameraX;
+      if (baseSx < -plat.w - 40 || baseSx > stageW + plat.w + 40) continue;
       const sy = groundY - plat.yOffset;
       const halfW = plat.w * 0.5;
       const accent = plat.kind === 'spring' ? '#22d3ee' : tierColors[(plat.tier - 1) % tierColors.length];
+
+      // 消散中的幻影轮廓提示
+      if (plat.state === 'gone') {
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.roundRect(baseSx - halfW, sy, plat.w, 14, 7);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+        continue;
+      }
+
+      const isShaking = plat.state === 'shaking';
+      const ratio = isShaking ? Math.max(0, plat.vanishTimer / Math.max(0.1, plat.vanishMax)) : 1;
+      const jitterX = isShaking ? Math.sin(worldTime * 54 + plat.x) * (1 - ratio) * 4.5 : 0;
+      const sx = baseSx + jitterX;
       const isStanding = astro.onPlatform === plat;
 
       ctx.save();
+      ctx.globalAlpha = isShaking ? 0.45 + ratio * 0.55 : plat.fadeIn ?? 1;
+
       // 浮台底部悬浮能量喷焰
       const thrustGrad = ctx.createRadialGradient(sx, sy + 18, 4, sx, sy + 18, halfW * 0.8);
-      thrustGrad.addColorStop(0, plat.kind === 'spring' ? 'rgba(253, 224, 71, 0.45)' : 'rgba(56, 189, 248, 0.28)');
+      thrustGrad.addColorStop(
+        0,
+        isShaking
+          ? 'rgba(251, 113, 133, 0.5)'
+          : plat.kind === 'spring'
+          ? 'rgba(253, 224, 71, 0.45)'
+          : 'rgba(56, 189, 248, 0.28)'
+      );
       thrustGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
       ctx.fillStyle = thrustGrad;
       ctx.beginPath();
@@ -2855,25 +3191,31 @@
 
       // 浮台本体
       const bodyGrad = ctx.createLinearGradient(sx - halfW, sy, sx - halfW, sy + 18);
-      bodyGrad.addColorStop(0, isStanding ? '#334155' : '#1e2952');
+      bodyGrad.addColorStop(0, isShaking ? '#581c87' : isStanding ? '#334155' : '#1e2952');
       bodyGrad.addColorStop(1, '#0b112b');
       ctx.fillStyle = bodyGrad;
-      ctx.strokeStyle = isStanding ? '#fef08a' : accent;
-      ctx.lineWidth = isStanding ? 2.6 : 2;
+      ctx.strokeStyle = isShaking ? '#fda4af' : isStanding ? '#fef08a' : accent;
+      ctx.lineWidth = isShaking || isStanding ? 2.6 : 2;
       ctx.beginPath();
       ctx.roundRect(sx - halfW, sy, plat.w, 16, 8);
       ctx.fill();
       ctx.stroke();
 
-      // 顶部霓虹踏板光条
-      ctx.fillStyle = isStanding ? '#fef08a' : accent;
-      ctx.globalAlpha = 0.9;
+      // 顶部霓虹踏板光条（踩上后变成缩短消失倒计时条！）
+      const barW = Math.max(4, (plat.w - 16) * ratio);
+      ctx.fillStyle = isShaking ? (ratio < 0.38 ? '#fb7185' : '#fde047') : isStanding ? '#fef08a' : accent;
+      ctx.globalAlpha = 0.95;
       ctx.beginPath();
-      ctx.roundRect(sx - halfW + 8, sy + 2, plat.w - 16, 4, 2);
+      ctx.roundRect(sx - barW * 0.5, sy + 2, barW, 4, 2);
       ctx.fill();
       ctx.globalAlpha = 1;
 
-      if (plat.kind === 'spring') {
+      if (isShaking) {
+        ctx.font = 'bold 10px "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = ratio < 0.4 ? '#fda4af' : '#fef08a';
+        ctx.fillText('✨ 即将消失!', sx, sy + 28);
+      } else if (plat.kind === 'spring') {
         // 向上脉冲弹射箭头
         const lift = (worldTime * 22) % 14;
         ctx.strokeStyle = '#fde047';
@@ -2898,7 +3240,7 @@
         ctx.font = 'bold 10px "PingFang SC", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = accent;
-        ctx.fillText(plat.tier === 4 ? '✨ 深空极光路' : '☁️ 高空星桥', sx, sy + 28);
+        ctx.fillText(plat.tier === 4 ? '✨ 深空幻影梯' : '☁️ 高空幻影梯', sx, sy + 28);
       }
       ctx.restore();
     }
@@ -2907,6 +3249,7 @@
   // === 绘制天空平台巡逻小怪兽（史莱姆 / 独眼电球 / 太空小翼怪） ===
   function drawSkyMonsters(level) {
     for (const sm of level.skyMonsters || []) {
+      if (sm.type === 'skySlime' && sm.plat && sm.plat.state === 'gone') continue;
       const sx = sm.x - cameraX;
       if (sx < -80 || sx > stageW + 80) continue;
       const baseY = groundY - sm.yOffset;
@@ -3456,6 +3799,37 @@
         ctx.font = 'bold 10px "PingFang SC", sans-serif';
         ctx.fillStyle = '#fef08a';
         ctx.fillText('🎁 宝箱', 0, 23);
+      } else if (item.type === 'gadget') {
+        // 🎒 星际可用道具胶囊（护盾 / 磁铁 / 飞翼 / 震荡星雷）
+        const g = USABLE_ITEMS[item.gadgetId] || USABLE_ITEMS.shield;
+        const pulse = 1 + Math.sin(worldTime * 7 + item.phase) * 0.08;
+        ctx.translate(sx, sy);
+        ctx.scale(pulse, pulse);
+
+        const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
+        glow.addColorStop(0, g.color + 'bb');
+        glow.addColorStop(1, g.color + '00');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 28, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(13, 21, 52, 0.92)';
+        ctx.strokeStyle = g.color;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(g.emoji, 0, 1);
+
+        ctx.font = 'bold 10px "PingFang SC", sans-serif';
+        ctx.fillStyle = g.color;
+        ctx.fillText(g.shortName, 0, 25);
       }
       ctx.restore();
     }
@@ -3633,6 +4007,23 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+    }
+
+    // 🪽 喷气飞翼特效（开启飞翼道具时张开发光金青星翼！）
+    if (astro.jetpackTimer > 0) {
+      const flap = Math.sin(worldTime * 16) * 8;
+      ctx.save();
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-16, -44 * crouch);
+      ctx.quadraticCurveTo(-48, -68 * crouch - flap, -52, -32 * crouch + flap * 0.4);
+      ctx.lineTo(-18, -28 * crouch);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
 
     // 喷气背包
@@ -3819,9 +4210,60 @@
 
     ctx.restore();
 
-    // 状态头标（隐身 / 加速 / 变大 / 变小）
+    // 🛡️ 能量护盾与 🧲 磁铁光环特效
+    if (astro.shieldTimer > 0) {
+      ctx.save();
+      const sGrad = ctx.createRadialGradient(sx, sy - 38 * scale, 18 * scale, sx, sy - 38 * scale, 46 * scale);
+      sGrad.addColorStop(0, 'rgba(56, 189, 248, 0.08)');
+      sGrad.addColorStop(0.75, 'rgba(56, 189, 248, 0.28)');
+      sGrad.addColorStop(1, 'rgba(103, 232, 249, 0.72)');
+      ctx.fillStyle = sGrad;
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(sx, sy - 38 * scale, 44 * scale + Math.sin(worldTime * 8) * 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (astro.magnetTimer > 0) {
+      ctx.save();
+      const mR = 52 * scale + ((worldTime * 48) % 24);
+      ctx.globalAlpha = Math.max(0.12, 1 - ((worldTime * 48) % 24) / 24);
+      ctx.strokeStyle = '#f472b6';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(sx, sy - 38 * scale, mR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // 状态头标（道具生效 / 隐身 / 加速 / 变大 / 变小）
     const tagY = sy - 86 * scale;
-    if (astro.stealthTimer > 0) {
+    if (astro.shieldTimer > 0) {
+      ctx.save();
+      ctx.font = 'bold 12px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillText(`🛡️ 护盾 ${astro.shieldTimer.toFixed(1)}s`, sx, tagY);
+      ctx.restore();
+    } else if (astro.jetpackTimer > 0) {
+      ctx.save();
+      ctx.font = 'bold 12px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(`🪽 飞翼无限跳 ${astro.jetpackTimer.toFixed(1)}s`, sx, tagY);
+      ctx.restore();
+    } else if (astro.magnetTimer > 0) {
+      ctx.save();
+      ctx.font = 'bold 12px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f9a8d4';
+      ctx.fillText(`🧲 磁铁吸宝 ${astro.magnetTimer.toFixed(1)}s`, sx, tagY);
+      ctx.restore();
+    } else if (astro.stealthTimer > 0) {
       ctx.save();
       ctx.strokeStyle = 'rgba(216, 180, 254, 0.75)';
       ctx.lineWidth = 2;
@@ -4329,6 +4771,26 @@
       ctx.restore();
     }
 
+    // 💣 震荡星雷冲击波
+    for (const w of shockwaves) {
+      const alpha = Math.max(0, w.life / w.maxLife);
+      const sx = w.x - cameraX;
+      const sy = groundY + w.y;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = w.color;
+      ctx.lineWidth = 8 * alpha + 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, w.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 3 * alpha;
+      ctx.beginPath();
+      ctx.arc(sx, sy, w.r * 0.84, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // 粒子
     for (const p of particles) {
       ctx.save();
@@ -4668,6 +5130,9 @@
   bindTapButton(btnJump, requestJump);
   bindTapButton(btnFreeze, triggerFreeze);
   bindTapButton(btnStealth, triggerStealth);
+  if (btnItem) {
+    bindTapButton(btnItem, triggerItem);
+  }
 
   autoRunCheck.addEventListener('change', () => {
     input.autoRun = autoRunCheck.checked;
@@ -4700,6 +5165,8 @@
       if (!e.repeat) triggerFreeze();
     } else if (code === 'KeyF' || code === 'KeyK' || code === 'ShiftLeft' || code === 'ShiftRight') {
       if (!e.repeat) triggerStealth();
+    } else if (code === 'KeyG' || code === 'KeyX' || code === 'Digit1') {
+      if (!e.repeat) triggerItem();
     } else if (code === 'KeyM') {
       if (!e.repeat) {
         const track = sfx.nextTrack();
