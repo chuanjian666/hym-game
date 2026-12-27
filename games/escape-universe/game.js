@@ -696,6 +696,16 @@
       this.tone(midiToHz(88), midiToHz(88), 0.22, 'triangle', 0.09, 0.068);
     }
 
+    warpPipe(entering = true) {
+      // 经典马里奥钻水管“嘟-嘟-嘟”三连滑音！
+      const start = entering ? 620 : 280;
+      const end = entering ? 240 : 660;
+      for (let i = 0; i < 3; i++) {
+        this.tone(start, end, 0.095, 'square', 0.095, i * 0.11);
+        this.tone(start * 0.75, end * 0.75, 0.095, 'triangle', 0.09, i * 0.11);
+      }
+    }
+
     heal() {
       this.tone(523, 659, 0.12, 'sine', 0.12);
       this.tone(659, 880, 0.16, 'triangle', 0.11, 0.08);
@@ -1475,10 +1485,119 @@
       }
     });
 
+    // 5. 生成秘境子关卡传送门 + 对应的主关卡绿水管出口（串联主关卡与子关卡！）
+    const subPortals = [];
+    const portalSpots = [
+      Math.round(randRange(1120, 1360)),
+      Math.round(level.length * randRange(0.5, 0.58)),
+    ];
+    portalSpots.forEach((px, pIdx) => {
+      if (px > level.length - 1200) return;
+      const exitX = Math.min(level.length - 440, px + Math.round(randRange(620, 760)));
+      subPortals.push({
+        id: pIdx,
+        x: px,
+        exitX,
+        used: false,
+      });
+    });
+
+    // 清理传送门入口和绿水管出口附近的地面障碍，确保进出顺畅不卡怪
+    const cleanObstacles = obstacles.filter(
+      (o) =>
+        !subPortals.some(
+          (sp) => Math.abs(o.x - sp.x) < 115 || Math.abs(o.x - sp.exitX) < 125
+        )
+    );
+
     level.planets = planets;
     level.platforms = platforms;
     level.skyMonsters = skyMonsters;
-    level.obstacles = obstacles;
+    level.subPortals = subPortals;
+    level.obstacles = cleanObstacles;
+  }
+
+  // === 生成星空宝库子关卡（马里奥隐藏金币关风格 + 绿水管回归主关卡！） ===
+  function createSubLevel(portal, idx) {
+    const subLen = 1920;
+    const platforms = [
+      { x: 420, yOffset: 112, w: 170, tier: 1, kind: 'normal', state: 'solid', vanishTimer: 0, vanishMax: 1.2, respawnTimer: 0, fadeIn: 1 },
+      { x: 690, yOffset: 210, w: 185, tier: 2, kind: 'normal', state: 'solid', vanishTimer: 0, vanishMax: 1.2, respawnTimer: 0, fadeIn: 1 },
+      { x: 960, yOffset: 130, w: 140, tier: 1, kind: 'spring', state: 'solid', vanishTimer: 0, vanishMax: 0.35, respawnTimer: 0, fadeIn: 1 },
+      { x: 1190, yOffset: 280, w: 205, tier: 3, kind: 'normal', state: 'solid', vanishTimer: 0, vanishMax: 1.2, respawnTimer: 0, fadeIn: 1 },
+      { x: 1440, yOffset: 165, w: 175, tier: 2, kind: 'normal', state: 'solid', vanishTimer: 0, vanishMax: 1.2, respawnTimer: 0, fadeIn: 1 },
+    ];
+    const skyMonsters = [
+      {
+        type: 'skySlime',
+        plat: platforms[1],
+        baseX: platforms[1].x,
+        x: platforms[1].x,
+        yOffset: platforms[1].yOffset,
+        patrolAmp: 52,
+        patrolSpd: 2.1,
+        patrolPhase: 0.4,
+        w: 40,
+        h: 40,
+      },
+      {
+        type: 'skyOrb',
+        plat: platforms[3],
+        baseX: platforms[3].x,
+        x: platforms[3].x,
+        yOffset: platforms[3].yOffset,
+        patrolAmp: 62,
+        patrolSpd: 2.3,
+        patrolPhase: 1.8,
+        w: 40,
+        h: 40,
+      },
+    ];
+    const subItems = [];
+    // 满屏丰厚星星拱门（马里奥奖励关爽感！）
+    for (let x = 260; x <= 1560; x += 82) {
+      const arcY = -52 - Math.abs(Math.sin(x * 0.008)) * 58;
+      subItems.push({ type: 'star', x, y: arcY, r: 13, collected: false, phase: x * 0.02 });
+    }
+    platforms.forEach((p, i) => {
+      const py = -(p.yOffset + 32);
+      if (i === 0) {
+        subItems.push({ type: 'chest', x: p.x, y: -(p.yOffset + 24), r: 20, collected: false, phase: 0.2 });
+      } else if (i === 1) {
+        subItems.push({ type: 'gadget', gadgetId: 'jetpack', x: p.x, y: py - 6, r: 22, collected: false, phase: 0.6 });
+      } else if (i === 3) {
+        subItems.push({ type: 'chest', x: p.x - 36, y: -(p.yOffset + 24), r: 20, collected: false, phase: 1.1 });
+        subItems.push({ type: 'heart', x: p.x + 42, y: py, r: 16, collected: false, phase: 1.4 });
+      } else {
+        subItems.push({ type: 'star', x: p.x - 36, y: py, r: 13, collected: false, phase: i });
+        subItems.push({ type: 'star', x: p.x + 36, y: py, r: 13, collected: false, phase: i + 0.5 });
+      }
+    });
+
+    return {
+      isSubLevel: true,
+      name: `🌌 秘境子关卡 · 星空宝库 #${portal.id + 1}`,
+      length: subLen,
+      exitPipeX: subLen - 150,
+      entryPortalX: 84,
+      monsterSpeed: 0,
+      damageBase: 14,
+      skyTop: '#021714',
+      skyMid: '#07362f',
+      skyBottom: '#0f5c4e',
+      nebulaA: 'rgba(52, 211, 153, 0.30)',
+      nebulaB: 'rgba(250, 204, 21, 0.24)',
+      groundTop: '#2e7d6e',
+      groundBottom: '#133d36',
+      railColor: '#34d399',
+      portalColor: '#34d399',
+      planets: [],
+      platforms,
+      skyMonsters,
+      subPortals: [],
+      obstacles: [],
+      collectibles: subItems,
+    };
   }
 
   // === 背景静态星辰 ===
@@ -1505,6 +1624,10 @@
   // === 游戏全局状态 ===
   let currentLevelIdx = 0;
   let state = 'menu'; // 'menu' | 'playing' | 'enteringPortal' | 'win' | 'lose'
+  let inSubLevel = false;
+  let subLevel = null;
+  let savedMain = null;
+  let warpFlash = 0;
   let stageW = 960;
   let stageH = 540;
   let groundY = 430;
@@ -1786,6 +1909,10 @@
     generateLevelContent(level, currentLevelIdx);
 
     elapsed = 0;
+    inSubLevel = false;
+    subLevel = null;
+    savedMain = null;
+    warpFlash = 0;
     shakeTimer = 0;
     shakePower = 0;
     particles = [];
@@ -2213,9 +2340,86 @@
     endFreezes.textContent = `${astro.freezesSucceeded} 次`;
   }
 
+  function getActiveLevel() {
+    return inSubLevel && subLevel ? subLevel : LEVELS[currentLevelIdx];
+  }
+
+  // === 传送进入秘境子关卡（主关卡 -> 子关卡） ===
+  function enterSubLevel(portal) {
+    if (inSubLevel || !portal || portal.used) return;
+    portal.used = true;
+    savedMain = {
+      collectibles,
+      returnX: portal.exitX,
+      monsterX: monster.x,
+      monsterY: monster.y,
+      monsterOnPlatform: monster.onPlatform,
+    };
+    subLevel = createSubLevel(portal, currentLevelIdx);
+    inSubLevel = true;
+    collectibles = subLevel.collectibles;
+
+    astro.x = 148;
+    astro.y = -32;
+    astro.vx = 0;
+    astro.vy = -260;
+    astro.onPlanet = null;
+    astro.onPlatform = null;
+    astro.jumpsUsed = 0;
+    cameraX = 0;
+    cameraY = 0;
+    dangerTension = 0;
+    warpFlash = 0.55;
+
+    sfx.warpPipe(true);
+    levelLabel.textContent = subLevel.name;
+    spawnParticles(astro.x, astro.y - 30, 26, '#34d399', 210, 5, 0.55);
+    spawnParticles(astro.x, astro.y - 30, 16, '#fde047', 180, 4.5, 0.5);
+    addFloatingText(astro.x + 80, -120, '🌌 进入秘境子关卡！收集宝藏找绿水管回主关卡！', '#6ee7b7', 2.0);
+    updateHud();
+  }
+
+  // === 钻进马里奥绿水管回到主关卡（子关卡 -> 主关卡抄近路！） ===
+  function exitSubLevel() {
+    if (!inSubLevel || !savedMain) return;
+    const mainLevel = LEVELS[currentLevelIdx];
+    const returnX = savedMain.returnX;
+
+    inSubLevel = false;
+    collectibles = savedMain.collectibles;
+    subLevel = null;
+
+    astro.x = returnX;
+    astro.y = -72;
+    astro.vx = 140;
+    astro.vy = -560;
+    astro.jumpsUsed = 1;
+    astro.onPlanet = null;
+    astro.onPlatform = null;
+    astro.hurtInvuln = 1.65;
+
+    // 回到主关卡后大怪兽仍在后方安全距离，实现真正的马里奥抄近路体验！
+    monster.x = Math.max(-60, Math.min(savedMain.monsterX + 110, astro.x - 380));
+    monster.y = 0;
+    monster.vy = 0;
+    monster.onPlatform = null;
+    savedMain = null;
+
+    cameraX = Math.max(0, Math.min(mainLevel.length - stageW * 0.52, astro.x - stageW * 0.36));
+    cameraY = 0;
+    warpFlash = 0.55;
+
+    sfx.warpPipe(false);
+    levelLabel.textContent = mainLevel.name;
+    spawnParticles(astro.x, -68, 28, '#34d399', 230, 5, 0.6);
+    spawnParticles(astro.x, -68, 16, '#fde047', 190, 4.5, 0.5);
+    addFloatingText(astro.x, -148, '🟢 从绿水管回到主关卡！抄近路成功！', '#6ee7b7', 1.85);
+    updateHud();
+  }
+
   // === HUD & 技能按钮更新 ===
   function updateHud() {
-    const level = LEVELS[currentLevelIdx];
+    const level = getActiveLevel();
     const hpRatio = Math.max(0, astro.hp) / MAX_HP;
     hpFill.style.width = `${hpRatio * 100}%`;
     hpFill.classList.toggle('mid', hpRatio <= 0.55 && hpRatio > 0.25);
@@ -2226,10 +2430,11 @@
 
     // 进度条
     const astroPct = Math.max(0, Math.min(100, (astro.x / level.length) * 100));
-    const monsterPct = Math.max(0, Math.min(100, (monster.x / level.length) * 100));
+    const monsterPct = inSubLevel ? 0 : Math.max(0, Math.min(100, (monster.x / level.length) * 100));
     progressFill.style.width = `${astroPct}%`;
     astroMarker.style.left = `${astroPct}%`;
     monsterMarker.style.left = `${monsterPct}%`;
+    monsterMarker.style.opacity = inSubLevel ? '0.25' : '1';
 
     // 怪兽护盾（每局 2 次）
     const activeShields = '🛡️'.repeat(monster.blocksLeft);
@@ -2240,7 +2445,10 @@
     // 怪兽状态标签
     monsterStatus.classList.remove('chasing', 'frozen', 'confused');
     const sp = monster.species || MONSTER_SPECIES[0];
-    if (monster.waitTimer > 0) {
+    if (inSubLevel) {
+      monsterStatus.textContent = '🌌 秘境宝库安全中';
+      monsterStatus.classList.add('frozen');
+    } else if (monster.waitTimer > 0) {
       monsterStatus.textContent = `${sp.emoji} ${sp.name} ${monster.waitTimer.toFixed(1)}s`;
     } else if (monster.frozenTimer > 0) {
       monsterStatus.textContent = `🧊 已冰冻 ${monster.frozenTimer.toFixed(1)}s`;
@@ -2324,7 +2532,8 @@
   // === 主物理与逻辑更新 ===
   function update(dt) {
     worldTime += dt;
-    const level = LEVELS[currentLevelIdx];
+    if (warpFlash > 0) warpFlash = Math.max(0, warpFlash - dt);
+    const level = getActiveLevel();
 
     // 流星背景
     shootingStarTimer -= dt;
@@ -2640,10 +2849,11 @@
       }
     }
 
-    // === 宇宙怪兽 AI ===
+    // === 宇宙怪兽 AI（子关卡内安全暂停，大怪兽留在主关卡外等候！） ===
     monster.confused = false;
     monster.blockedByPlanet = false;
 
+    if (!inSubLevel) {
     if (monster.waitTimer > 0) {
       monster.waitTimer = Math.max(0, monster.waitTimer - dt);
       monster.x = -70 + (1 - monster.waitTimer / MONSTER_WAIT_TIME) * 75;
@@ -2837,6 +3047,7 @@
         }
       }
     }
+    } // end !inSubLevel monster AI
 
     // === 碰撞检测：收集物（含 🎁 随机宝箱 + 🎒 可用星际道具 + 🧲 磁铁吸引！） ===
     const astroCenterY = astro.y - (astro.ducking ? 24 : 40) * astro.scale;
@@ -3008,6 +3219,7 @@
 
     // === 碰撞检测：怪兽抓捕 ===
     const canMonsterCatch =
+      !inSubLevel &&
       monster.waitTimer <= 0 &&
       monster.frozenTimer <= 0 &&
       monster.blockAnimTimer <= 0 &&
@@ -3038,14 +3250,32 @@
       }
     }
 
-    // === 终点检测：冲进星际传送门 🌀 ===
-    if (astro.x >= level.length - 18) {
-      state = 'enteringPortal';
-      astro.portalProgress = 0;
-      astro.onPlanet = null;
-      astro.onPlatform = null;
-      spawnParticles(level.length + 20, -76, 36, level.portalColor, 240, 5.5, 0.75);
-      addFloatingText(level.length, -145, '🌀 冲进传送门啦！', '#67e8f9', 1.4);
+    // === 秘境子关卡传送门 & 马里奥绿水管回归检测 ===
+    if (inSubLevel && subLevel) {
+      // 走到或跳到子关卡终点的 🟢 绿水管即刻传送回主关卡！
+      if (Math.abs(astro.x - subLevel.exitPipeX) < 48 && astro.y > -112) {
+        exitSubLevel();
+        return;
+      }
+    } else {
+      // 主关卡中触碰尚未探索的 🌌 秘境传送门 → 传送到子关卡！
+      for (const sp of level.subPortals || []) {
+        if (sp.used) continue;
+        if (Math.abs(astro.x - sp.x) < 44 && astro.y > -115) {
+          enterSubLevel(sp);
+          return;
+        }
+      }
+
+      // === 终点检测：冲进星际传送门 🌀 ===
+      if (astro.x >= level.length - 18) {
+        state = 'enteringPortal';
+        astro.portalProgress = 0;
+        astro.onPlanet = null;
+        astro.onPlatform = null;
+        spawnParticles(level.length + 20, -76, 36, level.portalColor, 240, 5.5, 0.75);
+        addFloatingText(level.length, -145, '🌀 冲进传送门啦！', '#67e8f9', 1.4);
+      }
     }
 
     // 摄像机帧率无关平滑跟随（水平顺滑 + 高空大死区，普通跳跃绝不抖屏！）
@@ -3987,6 +4217,160 @@
         }
       }
       ctx.restore();
+    }
+  }
+
+    // === 绘制秘境传送门与马里奥风格太空绿水管 ===
+  function drawWarpPipe(sx, label, isSubExit = false) {
+    const pipeW = 66;
+    const pipeH = 74;
+    const lipW = 78;
+    const lipH = 22;
+    const topY = groundY - pipeH;
+
+    ctx.save();
+    // 管道周围柔和翠绿能量光晕
+    const glow = ctx.createRadialGradient(sx, topY + 12, 8, sx, topY + 12, 62);
+    glow.addColorStop(0, 'rgba(52, 211, 153, 0.48)');
+    glow.addColorStop(1, 'rgba(52, 211, 153, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(sx, topY + 12, 62, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 管道主体（经典马里奥金属质感渐变绿！）
+    const bodyGrad = ctx.createLinearGradient(sx - pipeW * 0.5, 0, sx + pipeW * 0.5, 0);
+    bodyGrad.addColorStop(0, '#065f46');
+    bodyGrad.addColorStop(0.24, '#34d399');
+    bodyGrad.addColorStop(0.45, '#a7f3d0');
+    bodyGrad.addColorStop(0.72, '#10b981');
+    bodyGrad.addColorStop(1, '#064e3b');
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = '#022c22';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(sx - pipeW * 0.5, topY + lipH - 2, pipeW, pipeH - lipH + 4, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // 顶部宽边管口（马里奥水管标志性粗檐口）
+    const lipGrad = ctx.createLinearGradient(sx - lipW * 0.5, 0, sx + lipW * 0.5, 0);
+    lipGrad.addColorStop(0, '#065f46');
+    lipGrad.addColorStop(0.22, '#6ee7b7');
+    lipGrad.addColorStop(0.42, '#d1fae5');
+    lipGrad.addColorStop(0.7, '#10b981');
+    lipGrad.addColorStop(1, '#064e3b');
+    ctx.fillStyle = lipGrad;
+    ctx.beginPath();
+    ctx.roundRect(sx - lipW * 0.5, topY, lipW, lipH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // 科幻霓虹能量环装饰
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(sx - pipeW * 0.5 + 4, topY + lipH + 14, pipeW - 8, 3.5);
+
+    // 动态箭头与文字提示
+    const bob = Math.sin(worldTime * 6) * 4;
+    ctx.font = 'bold 12px "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isSubExit ? '#fef08a' : '#a7f3d0';
+    ctx.fillText(label, sx, topY - 14 + bob);
+    ctx.restore();
+  }
+
+  function drawSubPortalsAndPipes(level) {
+    if (level.isSubLevel) {
+      // 子关卡起点回望传送光环 + 终点马里奥回归绿水管
+      const entrySx = level.entryPortalX - cameraX;
+      if (entrySx > -120 && entrySx < stageW + 120) {
+        ctx.save();
+        ctx.globalAlpha = 0.65;
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.ellipse(entrySx, groundY - 54, 28, 46, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = 'bold 11px "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#6ee7b7';
+        ctx.fillText('✨ 入口', entrySx, groundY - 108);
+        ctx.restore();
+      }
+      const exitSx = level.exitPipeX - cameraX;
+      if (exitSx > -140 && exitSx < stageW + 140) {
+        drawWarpPipe(exitSx, '🟢 钻水管回主关卡 ▶', true);
+      }
+      return;
+    }
+
+    // 主关卡：绘制秘境传送门（入口）+ 对应的绿水管（抄近路出口）
+    for (const sp of level.subPortals || []) {
+      const sx = sp.x - cameraX;
+      if (sx > -140 && sx < stageW + 140) {
+        const cy = groundY - 56;
+        ctx.save();
+        // 秘境传送门光晕
+        const glow = ctx.createRadialGradient(sx, cy, 8, sx, cy, 64);
+        glow.addColorStop(0, sp.used ? 'rgba(148, 163, 184, 0.35)' : 'rgba(52, 211, 153, 0.85)');
+        glow.addColorStop(0.55, sp.used ? 'rgba(100, 116, 139, 0.15)' : 'rgba(250, 204, 21, 0.35)');
+        glow.addColorStop(1, 'rgba(52, 211, 153, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(sx, cy, 64, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 底座
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(sx - 34, groundY - 12, 68, 12, 5);
+        ctx.fill();
+
+        // 旋转秘境双环
+        ctx.translate(sx, cy);
+        ctx.rotate(worldTime * (sp.used ? 0.6 : 2.4));
+        ctx.strokeStyle = sp.used ? '#94a3b8' : '#34d399';
+        ctx.lineWidth = 4.5;
+        ctx.setLineDash([14, 7]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 32, 46, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.rotate(-worldTime * (sp.used ? 1.0 : 4.2));
+        ctx.strokeStyle = sp.used ? '#64748b' : '#fde047';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 22, 34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 漩涡中心
+        const core = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+        core.addColorStop(0, '#ffffff');
+        core.addColorStop(0.45, sp.used ? '#64748b' : '#34d399');
+        core.addColorStop(1, '#064e3b');
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 18, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        ctx.font = 'bold 12px "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = sp.used ? '#94a3b8' : '#fef08a';
+        ctx.fillText(sp.used ? '✅ 秘境已探索' : '🌌 秘境子关卡入口', sx, cy - 58);
+        ctx.restore();
+      }
+
+      // 对应的主关卡绿水管出口
+      const ex = sp.exitX - cameraX;
+      if (ex > -140 && ex < stageW + 140) {
+        drawWarpPipe(ex, '🟢 秘境回归管道', false);
+      }
     }
   }
 
@@ -5001,7 +5385,7 @@
 
   // === 主渲染 ===
   function render() {
-    const level = LEVELS[currentLevelIdx];
+    const level = getActiveLevel();
     // 渲染时对摄像机做整数像素对齐，彻底消除画面细微抖动和像素闪烁
     const rawCamX = cameraX;
     const rawCamY = cameraY;
@@ -5025,13 +5409,50 @@
     drawSkyPlatforms(level);
     drawSkyMonsters(level);
     drawSafePlanets(level);
-    drawPortal(level);
+    drawSubPortalsAndPipes(level);
+    if (!inSubLevel) {
+      drawPortal(level);
+    }
     drawObstacles(level);
     drawCollectibles();
-    drawMonster();
+    if (!inSubLevel) {
+      drawMonster();
+    }
     drawAstronaut();
     drawEffects();
     ctx.restore();
+
+    // 子关卡顶部醒目横幅提示
+    if (state === 'playing' && inSubLevel) {
+      ctx.save();
+      const bw = Math.min(stageW - 24, 340);
+      const bx = (stageW - bw) * 0.5;
+      ctx.fillStyle = 'rgba(4, 47, 46, 0.84)';
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(bx, 12, bw, 30, 15);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 12.5px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#a7f3d0';
+      ctx.fillText('🌌 秘境子关卡 · 收集宝藏并钻进 🟢 绿水管回主关卡', stageW * 0.5, 31);
+      ctx.restore();
+    }
+
+    // 进出秘境传送闪光过渡
+    if (warpFlash > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.72, (warpFlash / 0.55) * 0.72);
+      const fg = ctx.createRadialGradient(stageW * 0.5, stageH * 0.5, 20, stageW * 0.5, stageH * 0.5, Math.max(stageW, stageH) * 0.7);
+      fg.addColorStop(0, '#fef08a');
+      fg.addColorStop(0.5, '#34d399');
+      fg.addColorStop(1, '#022c22');
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, 0, stageW, stageH);
+      ctx.restore();
+    }
 
     // 屏幕空间氛围反馈：怪兽贴近时的红色心跳紧张光晕
     if (state === 'playing' && dangerTension > 0.45) {
