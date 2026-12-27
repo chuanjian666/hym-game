@@ -777,11 +777,11 @@
     },
     jetpack: {
       id: 'jetpack',
-      emoji: '🪽',
-      shortName: '飞翼',
-      name: '喷气飞翼',
+      emoji: '🚀',
+      shortName: '火箭',
+      name: '超级火箭',
       color: '#fde047',
-      duration: 5.0,
+      duration: 5.5,
     },
     bomb: {
       id: 'bomb',
@@ -1672,7 +1672,7 @@
           collected: false,
           phase: idx * 0.7,
         });
-      } else if (plat.tier >= 2 && (plat.tier >= 3 || idx % 3 === 1)) {
+      } else if (plat.tier >= 3 && idx % 5 === 2) {
         items.push({
           type: 'boost',
           x: plat.x,
@@ -1715,9 +1715,22 @@
       }
     });
 
-    // 赛道沿途星星、爱心、地面加速道具与 🎁 随机宝箱
+    // 开局附近固定放置 1 个醒目的 🚀 超级火箭道具胶囊，一出发就能看见并拾取！
+    items.push({
+      type: 'gadget',
+      gadgetId: 'jetpack',
+      x: 560,
+      y: -58,
+      r: 22,
+      collected: false,
+      phase: 0.4,
+    });
+
+    // 赛道沿途星星、爱心、地面 🚀 加速火箭、🎒 可用道具胶囊与 🎁 随机宝箱
     let boostStep = 0;
+    let gadgetCycle = 0;
     for (let x = 420; x < level.length - 360; x += 280) {
+      if (Math.abs(x - 560) < 90) continue;
       const nearPlanet = level.planets.some((p) => Math.abs(p.x - x) < 120);
       if (nearPlanet) continue;
       const nearObs = level.obstacles.find((o) => Math.abs(o.x - x) < 80);
@@ -1739,10 +1752,14 @@
         if (!nearObs) y = -30;
       } else if (boostStep % 4 === 3) {
         type = 'gadget';
-        r = 19;
-        gadgetId = pickRandom(USABLE_ITEM_KEYS);
-        if (!nearObs) y = -58;
-      } else if (boostStep % 6 === 2) {
+        r = 22;
+        // 轮流出现超级火箭/护盾/磁铁/星雷，且提高超级火箭出现频率！
+        const cycleOrder = ['jetpack', 'shield', 'magnet', 'bomb', 'jetpack'];
+        gadgetId = cycleOrder[gadgetCycle % cycleOrder.length];
+        gadgetCycle += 1;
+        if (!nearObs) y = -60;
+      } else if (boostStep % 9 === 4) {
+        // 降低加速道具密度，让每次极速冲刺更有惊喜感！
         type = 'boost';
         r = 18;
       } else if (x % 1400 < 280) {
@@ -2045,9 +2062,11 @@
     } else if (id === 'jetpack') {
       astro.jetpackTimer = itemDef.duration;
       astro.jumpsUsed = 0;
-      sfx.itemUse();
-      spawnParticles(astro.x, astro.y - 40, 24, '#fde047', 210, 5, 0.55);
-      addFloatingText(astro.x, astro.y - 98, '🪽 喷气飞翼展开！无限空中连跳！', '#fde047', 1.6);
+      astro.vy = Math.min(astro.vy, -560);
+      sfx.skyBounce();
+      spawnParticles(astro.x, astro.y - 36, 28, '#fde047', 230, 5.5, 0.58);
+      spawnParticles(astro.x, astro.y - 36, 18, '#fb923c', 190, 4.5, 0.5);
+      addFloatingText(astro.x, astro.y - 102, '🚀 超级火箭点火！连按跳跃冲上云霄！', '#fde047', 1.65);
     } else if (id === 'bomb') {
       sfx.bombBlast();
       triggerShake(6, 0.22);
@@ -2284,9 +2303,9 @@
         itemSub.textContent = '磁铁吸宝中';
       } else if (astro.jetpackTimer > 0) {
         btnItem.classList.add('active-skill');
-        itemIcon.textContent = '🪽';
+        itemIcon.textContent = '🚀';
         itemText.textContent = `${astro.jetpackTimer.toFixed(1)}s`;
-        itemSub.textContent = '飞翼连跳中';
+        itemSub.textContent = '火箭飞行中';
       } else if (astro.heldItem && USABLE_ITEMS[astro.heldItem]) {
         const g = USABLE_ITEMS[astro.heldItem];
         btnItem.classList.add('ready');
@@ -2449,10 +2468,10 @@
       }
     }
 
-    // 水平移动（加速道具触发极速冲刺，迷你形态更灵巧！）
+    // 水平移动（加速道具与超级火箭触发极速冲刺，迷你形态更灵巧！）
     const speedFactor =
       (astro.slowTimer > 0 ? 0.58 : 1) *
-      (astro.boostTimer > 0 ? BOOST_SPEED_MULT : 1) *
+      (astro.boostTimer > 0 ? BOOST_SPEED_MULT : astro.jetpackTimer > 0 ? 1.4 : 1) *
       (astro.sizeMode === 'mini' ? 1.12 : 1);
     let moveAxis = 0;
     if (Math.abs(input.joyX) > 0.01) {
@@ -2470,16 +2489,16 @@
       astro.runPhase += dt * 11 * speedFactor * Math.min(1, Math.abs(moveAxis) + 0.25);
     }
 
-    // 极速冲刺粒子尾焰
-    if (astro.boostTimer > 0 && Math.random() < 0.72) {
+    // 极速冲刺 / 超级火箭粒子尾焰
+    if ((astro.boostTimer > 0 || astro.jetpackTimer > 0) && Math.random() < 0.78) {
       spawnParticles(
-        astro.x - astro.facing * 22,
-        astro.y - 34 + (Math.random() - 0.5) * 20,
+        astro.x - astro.facing * 24,
+        astro.y - 30 + (Math.random() - 0.5) * 20,
         1,
-        Math.random() < 0.5 ? '#fde047' : '#22d3ee',
-        110,
-        4.2,
-        0.3
+        Math.random() < 0.5 ? '#fde047' : astro.jetpackTimer > 0 ? '#f97316' : '#22d3ee',
+        125,
+        4.6,
+        0.34
       );
     }
 
@@ -3793,35 +3812,35 @@
         ctx.textBaseline = 'middle';
         ctx.fillText('⚡', sx, sy + 1);
       } else if (item.type === 'boost') {
-        // 🚀 极速推进器加速道具
-        const pulse = 1 + Math.sin(worldTime * 9 + item.phase) * 0.1;
+        // ⚡ 极速加速道具（与 🚀 超级火箭道具区分开！）
+        const pulse = 1 + Math.sin(worldTime * 8 + item.phase) * 0.08;
         ctx.translate(sx, sy);
         ctx.scale(pulse, pulse);
-        const halo = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
-        halo.addColorStop(0, 'rgba(253, 224, 71, 0.85)');
-        halo.addColorStop(0.55, 'rgba(34, 211, 238, 0.45)');
+        const halo = ctx.createRadialGradient(0, 0, 4, 0, 0, 24);
+        halo.addColorStop(0, 'rgba(34, 211, 238, 0.82)');
+        halo.addColorStop(0.6, 'rgba(253, 224, 71, 0.35)');
         halo.addColorStop(1, 'rgba(34, 211, 238, 0)');
         ctx.fillStyle = halo;
         ctx.beginPath();
-        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.arc(0, 0, 24, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#083344';
-        ctx.strokeStyle = '#fde047';
+        ctx.strokeStyle = '#67e8f9';
         ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.font = '18px sans-serif';
+        ctx.font = '16px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('🚀', 0, 1);
+        ctx.fillText('⚡', 0, 1);
 
         ctx.font = 'bold 10px "PingFang SC", sans-serif';
-        ctx.fillStyle = '#fef08a';
-        ctx.fillText('加速', 0, 24);
+        ctx.fillStyle = '#67e8f9';
+        ctx.fillText('加速', 0, 23);
       } else if (item.type === 'chest') {
         // 🎁 神秘星际随机宝箱（变大 / 变小 / 换服装）
         const pulse = 1 + Math.sin(worldTime * 6 + item.phase) * 0.06;
@@ -3868,36 +3887,104 @@
         ctx.fillStyle = '#fef08a';
         ctx.fillText('🎁 宝箱', 0, 23);
       } else if (item.type === 'gadget') {
-        // 🎒 星际可用道具胶囊（护盾 / 磁铁 / 飞翼 / 震荡星雷）
+        // 🎒 星际可用道具胶囊（🚀 超级火箭 / 🛡️ 护盾 / 🧲 磁铁 / 💣 震荡星雷）
         const g = USABLE_ITEMS[item.gadgetId] || USABLE_ITEMS.shield;
         const pulse = 1 + Math.sin(worldTime * 7 + item.phase) * 0.08;
         ctx.translate(sx, sy);
         ctx.scale(pulse, pulse);
 
-        const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
-        glow.addColorStop(0, g.color + 'bb');
+        const glow = ctx.createRadialGradient(0, 0, 5, 0, 0, 32);
+        glow.addColorStop(0, g.color + 'cc');
         glow.addColorStop(1, g.color + '00');
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(0, 0, 28, 0, Math.PI * 2);
+        ctx.arc(0, 0, 32, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = 'rgba(13, 21, 52, 0.92)';
-        ctx.strokeStyle = g.color;
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.arc(0, 0, 17, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        if (g.id === 'jetpack') {
+          // 大号醒目红白卡通火箭图标！
+          ctx.save();
+          ctx.rotate(-0.45);
+          // 火箭尾焰
+          const flame = 8 + Math.sin(worldTime * 28) * 3;
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.moveTo(-6, 12);
+          ctx.lineTo(6, 12);
+          ctx.lineTo(0, 16 + flame);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.moveTo(-3.5, 12);
+          ctx.lineTo(3.5, 12);
+          ctx.lineTo(0, 13 + flame * 0.65);
+          ctx.closePath();
+          ctx.fill();
+          // 两侧红尾翼
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.moveTo(-9, 3);
+          ctx.lineTo(-16, 13);
+          ctx.lineTo(-7, 12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(9, 3);
+          ctx.lineTo(16, 13);
+          ctx.lineTo(7, 12);
+          ctx.closePath();
+          ctx.fill();
+          // 白色流线箭体
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(0, -18);
+          ctx.quadraticCurveTo(11, -6, 9, 12);
+          ctx.lineTo(-9, 12);
+          ctx.quadraticCurveTo(-11, -6, 0, -18);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // 红色火箭头锥
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.moveTo(0, -18);
+          ctx.quadraticCurveTo(6, -11, 7, -6);
+          ctx.lineTo(-7, -6);
+          ctx.quadraticCurveTo(-6, -11, 0, -18);
+          ctx.closePath();
+          ctx.fill();
+          // 蓝色舷窗
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(0, 2, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
 
-        ctx.font = '18px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(g.emoji, 0, 1);
+          ctx.font = 'bold 11px "PingFang SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText('🚀 超级火箭', 0, 27);
+        } else {
+          ctx.fillStyle = 'rgba(13, 21, 52, 0.92)';
+          ctx.strokeStyle = g.color;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
 
-        ctx.font = 'bold 10px "PingFang SC", sans-serif';
-        ctx.fillStyle = g.color;
-        ctx.fillText(g.shortName, 0, 25);
+          ctx.font = '19px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(g.emoji, 0, 1);
+
+          ctx.font = 'bold 10px "PingFang SC", sans-serif';
+          ctx.fillStyle = g.color;
+          ctx.fillText(g.shortName, 0, 26);
+        }
       }
       ctx.restore();
     }
@@ -4077,20 +4164,46 @@
       ctx.stroke();
     }
 
-    // 🪽 喷气飞翼特效（开启飞翼道具时张开发光金青星翼！）
+    // 🚀 超级火箭推进器（开启超级火箭道具时背上超大红白喷火火箭！）
     if (astro.jetpackTimer > 0) {
-      const flap = Math.sin(worldTime * 16) * 8;
+      const roar = 18 + Math.sin(worldTime * 42) * 7;
       ctx.save();
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
+      // 巨型火箭尾焰
+      ctx.fillStyle = '#f97316';
       ctx.beginPath();
-      ctx.moveTo(-16, -44 * crouch);
-      ctx.quadraticCurveTo(-48, -68 * crouch - flap, -52, -32 * crouch + flap * 0.4);
-      ctx.lineTo(-18, -28 * crouch);
+      ctx.moveTo(-29, -18 * crouch);
+      ctx.lineTo(-15, -18 * crouch);
+      ctx.lineTo(-22, -16 * crouch + roar);
       ctx.closePath();
       ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(-26, -18 * crouch);
+      ctx.lineTo(-18, -18 * crouch);
+      ctx.lineTo(-22, -16 * crouch + roar * 0.65);
+      ctx.closePath();
+      ctx.fill();
+      // 红白大火箭桶身
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-30, -58 * crouch, 16, 40 * crouch, 7);
+      ctx.fill();
       ctx.stroke();
+      // 红色锥顶
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(-22, -70 * crouch);
+      ctx.lineTo(-14, -54 * crouch);
+      ctx.lineTo(-30, -54 * crouch);
+      ctx.closePath();
+      ctx.fill();
+      // 蓝色小窗
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(-22, -40 * crouch, 4, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -4322,7 +4435,7 @@
       ctx.font = 'bold 12px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fde047';
-      ctx.fillText(`🪽 飞翼无限跳 ${astro.jetpackTimer.toFixed(1)}s`, sx, tagY);
+      ctx.fillText(`🚀 超级火箭 ${astro.jetpackTimer.toFixed(1)}s`, sx, tagY);
       ctx.restore();
     } else if (astro.magnetTimer > 0) {
       ctx.save();
